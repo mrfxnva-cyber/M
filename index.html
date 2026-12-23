@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mustafio Taxio — Mini App</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root { --y:#FFD600; --b:#111111; --g:#F4F4F6; --m:#6B7280; --w:#FFFFFF; }
+    * { box-sizing:border-box; margin:0; padding:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+    body { background:var(--g); color:var(--b); height:100vh; overflow:hidden; display:flex; flex-direction:column; }
+    #map { flex:1; width:100%; height:100%; }
+    .top {
+      position:fixed; top:10px; left:10px; right:10px; z-index:1000;
+      display:flex; justify-content:space-between; align-items:center; pointer-events:none;
+    }
+    .brand {
+      pointer-events:auto; background:var(--b); color:var(--y);
+      padding:7px 12px; border-radius:999px; font-weight:800; font-size:13px;
+      display:flex; align-items:center; gap:7px; box-shadow:0 4px 14px rgba(0,0,0,.2);
+    }
+    .logo { width:20px; height:20px; border-radius:5px; background:var(--y); color:var(--b); display:grid; place-items:center; font-weight:900; }
+    .gps-btn {
+      pointer-events:auto; background:var(--w); color:var(--b); border:none;
+      padding:8px 12px; border-radius:999px; font-weight:700; font-size:12px; cursor:pointer;
+      box-shadow:0 4px 14px rgba(0,0,0,.15);
+    }
+    .sheet {
+      position:fixed; bottom:0; left:0; right:0; z-index:1000;
+      background:var(--w); border-radius:22px 22px 0 0; padding:12px 14px 18px;
+      box-shadow:0 -8px 28px rgba(0,0,0,.14);
+    }
+    .bar { width:38px; height:4px; background:#D4D4D8; border-radius:99px; margin:0 auto 10px; }
+    .row-inp {
+      background:var(--g); border-radius:12px; padding:10px 12px;
+      display:flex; align-items:center; gap:8px; margin-bottom:8px; font-size:13px; font-weight:600;
+    }
+    .dot-a { width:9px; height:9px; border-radius:50%; background:var(--y); border:2px solid var(--b); }
+    .dot-b { width:9px; height:9px; border-radius:50%; background:var(--b); }
+    .classes { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin:8px 0; }
+    .cls {
+      background:var(--g); border:2px solid transparent; border-radius:14px;
+      padding:8px 6px; text-align:left; cursor:pointer;
+    }
+    .cls.active { background:#FFFBE0; border-color:var(--y); }
+    .cls b { display:block; font-size:12px; }
+    .cls span { display:block; font-size:11px; color:var(--m); margin-top:2px; }
+    .pays { display:flex; gap:6px; margin-bottom:10px; }
+    .pay {
+      flex:1; padding:8px; border-radius:10px; border:1.5px solid #E4E4E7;
+      background:var(--w); font-size:12px; font-weight:700; cursor:pointer;
+    }
+    .pay.active { border-color:var(--b); background:var(--g); }
+    .note {
+      width:100%; background:var(--g); border:none; border-radius:12px;
+      padding:10px 12px; font-size:13px; margin-bottom:10px; outline:none;
+    }
+    .cta {
+      width:100%; background:var(--y); color:var(--b); border:none;
+      border-radius:14px; padding:14px; font-size:15px; font-weight:900; cursor:pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <div class="brand"><span class="logo">M</span>Mustafio Taxio</div>
+    <button class="gps-btn" onclick="locateMe()">📍 GPS</button>
+  </div>
+  <div id="map"></div>
+  <div class="sheet">
+    <div class="bar"></div>
+    <div class="row-inp"><span class="dot-a"></span><span id="a-txt">A: GPS aniqlanmoqda...</span></div>
+    <div class="row-inp"><span class="dot-b"></span><span id="b-txt">B: Xaritadan manzilni bosing</span></div>
+
+    <div class="classes">
+      <button class="cls active" onclick="setCls('lite',1.0,this)"><b>🚗 Lite</b><span id="p-lite">—</span></button>
+      <button class="cls" onclick="setCls('standard',1.25,this)"><b>🚕 Stand.</b><span id="p-standard">—</span></button>
+      <button class="cls" onclick="setCls('comfort',1.6,this)"><b>🚙 Comfort</b><span id="p-comfort">—</span></button>
+      <button class="cls" onclick="setCls('business',2.3,this)"><b>🚘 Busin.</b><span id="p-business">—</span></button>
+    </div>
+
+    <div class="pays">
+      <button class="pay active" onclick="setPay('naqd',this)">💵 Naqd</button>
+      <button class="pay" onclick="setPay('karta',this)">💳 Karta</button>
+      <button class="pay" onclick="setPay('click',this)">⚡ Click</button>
+    </div>
+
+    <input id="note" class="note" type="text" maxlength="120" placeholder="Izoh (masalan: 3-pod'ezd, konditsioner)" />
+    <button class="cta" id="order-btn" onclick="submitOrder()">TAKSIGA BUYURTMA BERISH</button>
+  </div>
+
+<script>
+  const tg = window.Telegram.WebApp;
+  tg.ready(); tg.expand();
+
+  let a = [41.1167, 72.0833], b = [41.1230, 72.0950];
+  let cls = "lite", mult = 1.0, pay = "naqd", km = 1.5, price = 8000;
+
+  const map = L.map("map", { zoomControl: false }).setView(a, 14);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png").addTo(map);
+  const mA = L.circleMarker(a, { radius:8, color:"#111", weight:3, fillColor:"#FFD600", fillOpacity:1 }).addTo(map);
+  const mB = L.circleMarker(b, { radius:8, color:"#111", weight:2, fillColor:"#111", fillOpacity:1 }).addTo(map);
+  const line = L.polyline([a, b], { color:"#111", weight:4 }).addTo(map);
+
+  function haversine(p1, p2) {
+    const R = 6371, toR = x => x * Math.PI / 180;
+    const dLat = toR(p2[0]-p1[0]), dLon = toR(p2[1]-p1[1]);
+    const h = Math.sin(dLat/2)**2 + Math.cos(toR(p1[0]))*Math.cos(toR(p2[0]))*Math.sin(dLon/2)**2;
+    return 2 * R * Math.asin(Math.sqrt(h)) * 1.3;
+  }
+
+  function fmt(n) { return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " so'm"; }
+
+  function recalc() {
+    km = Math.max(0.5, Number(haversine(a, b).toFixed(1)));
+    for (const [k, m] of [["lite",1.0],["standard",1.25],["comfort",1.6],["business",2.3]]) {
+      const raw = (4000 + km * 2200) * m;
+      const val = Math.max(Math.round(raw / 500) * 500, Math.round(8000 * m));
+      document.getElementById("p-" + k).textContent = fmt(val);
+      if (k === cls) price = val;
+    }
+    document.getElementById("a-txt").textContent = `A: ${a[0].toFixed(4)}, ${a[1].toFixed(4)}`;
+    document.getElementById("b-txt").textContent = `B: ${b[0].toFixed(4)}, ${b[1].toFixed(4)}`;
+    document.getElementById("order-btn").textContent = `BUYURTMA BERISH • ${fmt(price)}`;
+  }
+
+  function locateMe() {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(pos => {
+      a = [pos.coords.latitude, pos.coords.longitude];
+      mA.setLatLng(a); line.setLatLngs([a, b]); map.setView(a, 15); recalc();
+    });
+  }
+
+  map.on("click", e => {
+    b = [e.latlng.lat, e.latlng.lng];
+    mB.setLatLng(b); line.setLatLngs([a, b]); recalc();
+  });
+
+  function setCls(k, m, el) {
+    cls = k; mult = m;
+    document.querySelectorAll(".cls").forEach(x => x.classList.remove("active"));
+    el.classList.add("active"); recalc();
+  }
+
+  function setPay(p, el) {
+    pay = p;
+    document.querySelectorAll(".pay").forEach(x => x.classList.remove("active"));
+    el.classList.add("active");
+  }
+
+  function submitOrder() {
+    tg.sendData(JSON.stringify({
+      lat1: a[0], lon1: a[1], lat2: b[0], lon2: b[1],
+      km, price, tariff_class: cls, payment: pay,
+      note: document.getElementById("note").value.trim()
+    }));
+  }
+
+  locateMe();
+  recalc();
+</script>
+</body>
+</html>
