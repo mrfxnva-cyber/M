@@ -10,10 +10,9 @@
   <style>
     :root {
       --ink: #0F172A;
-      --ink-soft: #1E293B;
       --accent: #10B981;
-      --accent-hover: #059669;
-      --accent-bg: #ECFDF5;
+      --accent-dark: #059669;
+      --accent-soft: #ECFDF5;
       --surface: #FFFFFF;
       --soft: #F1F5F9;
       --border: #E2E8F0;
@@ -23,7 +22,6 @@
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
     html, body, #map { width: 100%; height: 100%; overflow: hidden; background: #CBD5E1; color: var(--ink); }
 
-    /* Yuqori boshqaruv paneli */
     .topbar {
       position: fixed; top: 12px; left: 12px; right: 12px; z-index: 800;
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -31,29 +29,23 @@
     }
     .step-badge {
       pointer-events: auto; background: rgba(15, 23, 42, .94); color: #fff;
-      backdrop-filter: blur(8px); padding: 9px 14px; border-radius: 999px;
-      font-size: 13px; font-weight: 700; box-shadow: 0 8px 20px rgba(15, 23, 42, .25);
-      display: flex; align-items: center; gap: 6px;
+      padding: 9px 14px; border-radius: 999px; font-size: 13px; font-weight: 700;
+      display: flex; align-items: center; gap: 7px; box-shadow: 0 8px 20px rgba(15, 23, 42, .25);
     }
     .step-badge .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
     .controls { display: flex; align-items: center; gap: 6px; pointer-events: auto; }
-    .lang-btn {
-      height: 40px; padding: 0 11px; border-radius: 12px; border: 1px solid rgba(255,255,255,.7);
-      background: rgba(255,255,255,.95); color: var(--ink); font-size: 12px; font-weight: 800;
-      cursor: pointer; box-shadow: 0 6px 18px rgba(15, 23, 42, .16);
+    .lang-btn, .icon-btn {
+      height: 40px; border-radius: 12px; border: 1px solid rgba(255,255,255,.75);
+      background: rgba(255,255,255,.95); color: var(--ink); font-weight: 800; cursor: pointer;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, .16); display: grid; place-items: center;
     }
-    .icon-btn {
-      width: 40px; height: 40px; border-radius: 12px; border: 1px solid rgba(255,255,255,.7);
-      background: rgba(255,255,255,.95); color: var(--ink); font-size: 17px; cursor: pointer;
-      display: grid; place-items: center; box-shadow: 0 6px 18px rgba(15, 23, 42, .16);
-    }
+    .lang-btn { padding: 0 11px; font-size: 12px; }
+    .icon-btn { width: 40px; font-size: 17px; }
     .icon-btn.active { background: var(--ink); color: #fff; border-color: var(--ink); }
 
-    /* Markaziy pin */
     .pin-wrap {
-      position: fixed; left: 50%; top: 46%; transform: translate(-50%, -100%);
+      position: fixed; left: 50%; top: 45%; transform: translate(-50%, -100%);
       z-index: 700; pointer-events: none; display: flex; flex-direction: column; align-items: center;
-      transition: transform .15s ease;
     }
     .pin-bubble {
       background: rgba(15, 23, 42, .94); color: #fff; font-size: 12.5px; font-weight: 600;
@@ -69,7 +61,13 @@
     .pin-head.dest { background: var(--ink); border-color: var(--accent); }
     .pin-stem { width: 3px; height: 10px; background: var(--ink); border-radius: 2px; margin-top: -1px; }
 
-    /* Pastki asosiy karta */
+    .eta-chip {
+      position: fixed; left: 50%; top: 64px; transform: translateX(-50%);
+      z-index: 760; background: var(--ink); color: #fff; padding: 6px 13px;
+      border-radius: 999px; font-size: 12px; font-weight: 700;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, .25);
+    }
+
     .sheet {
       position: fixed; left: 10px; right: 10px; bottom: 10px; z-index: 800;
       background: var(--surface); border-radius: 24px; padding: 14px;
@@ -82,8 +80,8 @@
       display: flex; align-items: center; gap: 10px; border: 1px solid var(--border);
     }
     .addr-icon {
-      width: 34px; height: 34px; border-radius: 10px; background: var(--accent-bg);
-      color: var(--accent-hover); display: grid; place-items: center; font-size: 16px; flex: 0 0 auto;
+      width: 34px; height: 34px; border-radius: 10px; background: var(--accent-soft);
+      color: var(--accent-dark); display: grid; place-items: center; font-size: 15px; flex: 0 0 auto;
     }
     .addr-icon.dest { background: #E2E8F0; color: var(--ink); }
     .addr-body { flex: 1; min-width: 0; }
@@ -94,43 +92,45 @@
     .chips::-webkit-scrollbar { display: none; }
     .chip {
       flex: 0 0 auto; border: 1px solid var(--border); background: var(--surface);
-      color: var(--ink); border-radius: 999px; padding: 7px 13px;
-      font-size: 12.5px; font-weight: 600; cursor: pointer; transition: all .15s;
+      color: var(--ink); border-radius: 999px; padding: 7px 13px; font-size: 12.5px; font-weight: 600; cursor: pointer;
     }
-    .chip:active { background: var(--soft); transform: scale(.97); }
 
     .btn-row { display: flex; gap: 8px; }
     .btn {
       width: 100%; border: none; border-radius: 15px; padding: 14px;
-      font-size: 15px; font-weight: 700; cursor: pointer; transition: all .15s;
+      font-size: 15px; font-weight: 700; cursor: pointer;
     }
     .btn-primary { background: var(--accent); color: #fff; box-shadow: 0 6px 18px rgba(16, 185, 129, .28); }
-    .btn-primary:active { background: var(--accent-hover); transform: scale(.99); }
+    .btn-primary:active { background: var(--accent-dark); }
     .btn-back { width: 52px; flex: 0 0 auto; background: var(--soft); color: var(--ink); font-size: 18px; }
 
-    /* Buyurtma ekrani */
     .route-box {
       background: var(--soft); border-radius: 16px; padding: 4px 12px;
       margin-bottom: 10px; border: 1px solid var(--border);
     }
-    .route-item { display: flex; align-items: center; gap: 10px; padding: 11px 2px; cursor: pointer; }
+    .route-item { display: flex; align-items: center; gap: 10px; padding: 10px 2px; cursor: pointer; }
     .route-item + .route-item { border-top: 1px solid var(--border); }
     .r-dot { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto; }
-    .r-dot.start { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-bg); }
+    .r-dot.start { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
     .r-dot.end { background: var(--ink); box-shadow: 0 0 0 3px #E2E8F0; }
     .r-info { flex: 1; min-width: 0; }
     .r-lbl { font-size: 10.5px; color: var(--muted); font-weight: 600; }
     .r-val { font-size: 13.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .r-edit { font-size: 12px; font-weight: 700; color: var(--accent-hover); }
+    .r-edit { font-size: 12px; font-weight: 700; color: var(--accent-dark); }
+    .entrance-btn {
+      border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+      border-radius: 9px; padding: 5px 9px; font-size: 11.5px; font-weight: 700; cursor: pointer;
+    }
 
     .tiers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
     .tier {
       border: 1.5px solid var(--border); background: var(--surface); border-radius: 13px;
-      padding: 9px 4px; text-align: center; cursor: pointer; transition: all .15s;
+      padding: 8px 4px; text-align: center; cursor: pointer;
     }
-    .tier.selected { border-color: var(--accent); background: var(--accent-bg); }
-    .tier strong { display: block; font-size: 12px; color: var(--ink); }
-    .tier small { display: block; font-size: 10.5px; color: var(--muted); margin-top: 3px; font-weight: 600; }
+    .tier.selected { border-color: var(--accent); background: var(--accent-soft); }
+    .tier strong { display: block; font-size: 12px; }
+    .tier .eta-sub { display: block; font-size: 10px; color: var(--accent-dark); font-weight: 700; margin-top: 1px; }
+    .tier small { display: block; font-size: 10.5px; color: var(--muted); margin-top: 2px; font-weight: 600; }
 
     .extras { display: flex; gap: 8px; margin-bottom: 10px; }
     .extras select, .extras input {
@@ -140,11 +140,13 @@
     .extras select { font-weight: 700; }
     .extras input { flex: 1; }
 
+    .hint { font-size: 11px; color: var(--muted); text-align: center; margin-top: 7px; }
     .hidden { display: none !important; }
   </style>
 </head>
 <body>
   <div id="map"></div>
+  <div class="eta-chip hidden" id="eta-chip"></div>
 
   <header class="topbar">
     <div class="step-badge"><span class="dot"></span><span id="badge-text">Olib ketish manzili</span></div>
@@ -161,7 +163,6 @@
     <div class="pin-stem"></div>
   </div>
 
-  <!-- 1- va 2-bosqich: Manzil tanlash -->
   <section class="sheet" id="sheet-pick">
     <div class="handle"></div>
     <div class="addr-card">
@@ -178,7 +179,6 @@
     </div>
   </section>
 
-  <!-- 3-bosqich: Buyurtma -->
   <section class="sheet hidden" id="sheet-order">
     <div class="handle"></div>
     <div class="route-box">
@@ -188,6 +188,7 @@
           <div class="r-lbl" id="lbl-from">Olib ketish manzili</div>
           <div class="r-val" id="val-from"></div>
         </div>
+        <button class="entrance-btn" id="btn-entrance" type="button">Kirish</button>
         <span class="r-edit" id="edit-from">O‘zgartirish</span>
       </div>
       <div class="route-item" id="row-to">
@@ -201,10 +202,10 @@
     </div>
 
     <div class="tiers">
-      <button class="tier selected" data-key="lite" data-k="1.0"><strong id="t-lite">Lite</strong><small id="p-lite">—</small></button>
-      <button class="tier" data-key="standard" data-k="1.25"><strong id="t-standard">Standart</strong><small id="p-standard">—</small></button>
-      <button class="tier" data-key="comfort" data-k="1.6"><strong id="t-comfort">Komfort</strong><small id="p-comfort">—</small></button>
-      <button class="tier" data-key="business" data-k="2.3"><strong id="t-business">Biznes</strong><small id="p-business">—</small></button>
+      <button class="tier selected" data-key="lite" data-k="1.0"><strong id="t-lite">Lite</strong><span class="eta-sub" id="e-lite">—</span><small id="p-lite">—</small></button>
+      <button class="tier" data-key="standard" data-k="1.25"><strong id="t-standard">Standart</strong><span class="eta-sub" id="e-standard">—</span><small id="p-standard">—</small></button>
+      <button class="tier" data-key="comfort" data-k="1.6"><strong id="t-comfort">Komfort</strong><span class="eta-sub" id="e-comfort">—</span><small id="p-comfort">—</small></button>
+      <button class="tier" data-key="business" data-k="2.3"><strong id="t-business">Biznes</strong><span class="eta-sub" id="e-business">—</span><small id="p-business">—</small></button>
     </div>
 
     <div class="extras">
@@ -213,10 +214,11 @@
         <option value="karta" id="opt-card">Karta</option>
         <option value="click" id="opt-click">Click</option>
       </select>
-      <input id="note" maxlength="120" placeholder="Mo‘ljal yoki izoh..." />
+      <input id="note" maxlength="120" placeholder="Darvoza, ko‘cha yoki izoh..." />
     </div>
 
     <button class="btn btn-primary" id="btn-order">Buyurtma berish</button>
+    <div class="hint" id="hint-txt"></div>
   </section>
 
 <script>
@@ -228,21 +230,14 @@
 
   const I18N = {
     uz: {
-      code: "UZ",
-      step1: "Olib ketish manzili",
-      step2: "Borish manzili",
-      step3: "Safarni tasdiqlang",
-      detecting: "Manzil aniqlanmoqda...",
-      fallback: "Tanlangan hudud",
-      next1: "Davom etish",
-      next2: "Manzilni tasdiqlash",
-      edit: "O‘zgartirish",
-      order: "Buyurtma berish",
-      km: "km",
-      som: "so‘m",
-      note: "Mo‘ljal yoki izoh...",
-      cash: "Naqd", card: "Karta", click: "Click",
+      code: "UZ", step1: "Olib ketish manzili", step2: "Borish manzili", step3: "Safarni tasdiqlang",
+      detecting: "Manzil aniqlanmoqda...", fallback: "Tanlangan hudud",
+      next1: "Davom etish", next2: "Manzilni tasdiqlash", edit: "O‘zgartirish", entrance: "Kirish",
+      order: "Buyurtma berish", km: "km", min: "min", som: "so‘m",
+      note: "Darvoza, ko‘cha yoki izoh...", cash: "Naqd", card: "Karta", click: "Click",
       tiers: { lite: "Lite", standard: "Standart", comfort: "Komfort", business: "Biznes" },
+      sent: "Buyurtma yuborildi. Agar oyna yopilmasa, bot chatiga qayting.",
+      needKeyboard: "Buyurtma yuborish uchun botdagi /start tugmasidan oching.",
       presets: [
         ["Mehnatobod", 41.1485, 72.0760],
         ["Uchqo‘rg‘on", 41.1167, 72.0833],
@@ -252,21 +247,14 @@
       ]
     },
     ru: {
-      code: "RU",
-      step1: "Адрес подачи",
-      step2: "Куда едем",
-      step3: "Подтвердите поездку",
-      detecting: "Определяем адрес...",
-      fallback: "Выбранная точка",
-      next1: "Продолжить",
-      next2: "Подтвердить адрес",
-      edit: "Изменить",
-      order: "Заказать такси",
-      km: "км",
-      som: "сум",
-      note: "Ориентир или комментарий...",
-      cash: "Наличные", card: "Карта", click: "Click",
+      code: "RU", step1: "Адрес подачи", step2: "Куда едем", step3: "Подтвердите поездку",
+      detecting: "Определяем адрес...", fallback: "Выбранная точка",
+      next1: "Продолжить", next2: "Подтвердить адрес", edit: "Изменить", entrance: "Вход",
+      order: "Заказать такси", km: "км", min: "мин", som: "сум",
+      note: "Подъезд, ворота или комментарий...", cash: "Наличные", card: "Карта", click: "Click",
       tiers: { lite: "Лайт", standard: "Стандарт", comfort: "Комфорт", business: "Бизнес" },
+      sent: "Заказ отправлен. Если окно не закрылось, вернитесь в чат бота.",
+      needKeyboard: "Для отправки заказа откройте мини-приложение через кнопку /start.",
       presets: [
         ["Мехнатабад", 41.1485, 72.0760],
         ["Учкурган", 41.1167, 72.0833],
@@ -276,21 +264,14 @@
       ]
     },
     en: {
-      code: "EN",
-      step1: "Pickup location",
-      step2: "Destination",
-      step3: "Confirm ride",
-      detecting: "Finding address...",
-      fallback: "Selected area",
-      next1: "Continue",
-      next2: "Confirm destination",
-      edit: "Edit",
-      order: "Book ride",
-      km: "km",
-      som: "UZS",
-      note: "Landmark or note...",
-      cash: "Cash", card: "Card", click: "Click",
+      code: "EN", step1: "Pickup location", step2: "Destination", step3: "Confirm ride",
+      detecting: "Finding address...", fallback: "Selected area",
+      next1: "Continue", next2: "Confirm destination", edit: "Edit", entrance: "Entrance",
+      order: "Book ride", km: "km", min: "min", som: "UZS",
+      note: "Gate, street or note...", cash: "Cash", card: "Card", click: "Click",
       tiers: { lite: "Lite", standard: "Standard", comfort: "Comfort", business: "Business" },
+      sent: "Order sent. Return to the bot chat if this window stays open.",
+      needKeyboard: "Open via the /start keyboard button to send orders to the bot.",
       presets: [
         ["Mehnatobod", 41.1485, 72.0760],
         ["Uchqorgon", 41.1167, 72.0833],
@@ -313,7 +294,7 @@
   osm.addTo(map);
   let isSat = false;
 
-  const routeLine = L.polyline([], { color: "#0F172A", weight: 4, opacity: 0.9 }).addTo(map);
+  const routeLine = L.polyline([], { color: "#0F172A", weight: 5, opacity: 0.92 }).addTo(map);
   const markerFrom = L.circleMarker([41.0632, 72.0262], { radius: 8, color: "#0F172A", weight: 3, fillColor: "#10B981", fillOpacity: 1 });
   const markerTo = L.circleMarker([41.1485, 72.0760], { radius: 8, color: "#10B981", weight: 3, fillColor: "#0F172A", fillOpacity: 1 });
 
@@ -322,16 +303,15 @@
   const trip = {
     from: { lat: 41.0632, lon: 72.0262, name: "Qayqi" },
     to: { lat: 41.1485, lon: 72.0760, name: "Mehnatobod" },
-    tier: "lite", mult: 1.0, km: 1, price: 8000
+    tier: "lite", mult: 1.0, km: 1, minutes: 5, price: 8000
   };
 
-  const kmBetween = (a, b) => {
+  const fallbackKm = (a, b) => {
     const r = d => d * Math.PI / 180;
     const h = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lon - a.lon) / 2) ** 2;
     return Math.max(0.5, Number((12742 * Math.asin(Math.sqrt(h)) * 1.28).toFixed(1)));
   };
 
-  // Koordinata emas, faqat tushunarli manzil qaytaradi
   const resolvePlaceName = async (lat, lon) => {
     try {
       const r = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=${lang}`);
@@ -349,6 +329,37 @@
       }
     } catch {}
     return t().fallback;
+  };
+
+  const applyMetrics = (km, minutes) => {
+    trip.km = Math.max(0.5, Number(km.toFixed(1)));
+    trip.minutes = Math.max(2, Math.round(minutes));
+    $("eta-chip").textContent = `${trip.minutes} ${t().min} • ${trip.km} ${t().km}`;
+    document.querySelectorAll(".tier").forEach(btn => {
+      const m = Number(btn.dataset.k);
+      const k = btn.dataset.key;
+      const sum = Math.max(Math.round(((4000 + trip.km * 2200) * m) / 500) * 500, Math.round(8000 * m));
+      $(`e-${k}`).textContent = `${trip.minutes} ${t().min}`;
+      $(`p-${k}`).textContent = fmt(sum);
+      if (k === trip.tier) trip.price = sum;
+    });
+    $("btn-order").textContent = `${t().order} • ${trip.minutes} ${t().min} • ${fmt(trip.price)}`;
+  };
+
+  const loadRoute = async () => {
+    const fKm = fallbackKm(trip.from, trip.to);
+    applyMetrics(fKm, fKm * 2.4);
+    try {
+      const url = `https://router.project-osrm.org/route/v1/driving/${trip.from.lon},${trip.from.lat};${trip.to.lon},${trip.to.lat}?overview=full&geometries=geojson`;
+      const r = await fetch(url);
+      if (!r.ok) return;
+      const d = await r.json();
+      const route = d.routes?.[0];
+      if (!route) return;
+      const coords = route.geometry.coordinates.map(([lon, lat]) => [lat, lon]);
+      routeLine.setLatLngs(coords);
+      applyMetrics(route.distance / 1000, route.duration / 60);
+    } catch {}
   };
 
   const renderPresets = () => {
@@ -369,18 +380,6 @@
     });
   };
 
-  const updatePrices = () => {
-    trip.km = kmBetween(trip.from, trip.to);
-    document.querySelectorAll(".tier").forEach(btn => {
-      const m = Number(btn.dataset.k);
-      const k = btn.dataset.key;
-      const sum = Math.max(Math.round(((4000 + trip.km * 2200) * m) / 500) * 500, Math.round(8000 * m));
-      $(`p-${k}`).textContent = fmt(sum);
-      if (k === trip.tier) trip.price = sum;
-    });
-    $("btn-order").textContent = `${t().order} • ${trip.km} ${t().km} • ${fmt(trip.price)}`;
-  };
-
   const applyTranslations = () => {
     const tr = t();
     $("btn-lang").textContent = tr.code;
@@ -388,6 +387,7 @@
     $("lbl-to").textContent = tr.step2;
     $("edit-from").textContent = tr.edit;
     $("edit-to").textContent = tr.edit;
+    $("btn-entrance").textContent = tr.entrance;
     $("note").placeholder = tr.note;
     $("opt-cash").textContent = tr.cash;
     $("opt-card").textContent = tr.card;
@@ -404,6 +404,7 @@
     $("sheet-pick").classList.toggle("hidden", isOrder);
     $("sheet-order").classList.toggle("hidden", !isOrder);
     $("pin-wrap").classList.toggle("hidden", isOrder);
+    $("eta-chip").classList.toggle("hidden", !isOrder);
     $("btn-back").classList.toggle("hidden", s !== 2);
     $("pin-head").classList.toggle("dest", s === 2);
     $("addr-icon").classList.toggle("dest", s === 2);
@@ -432,8 +433,8 @@
       markerFrom.setLatLng([trip.from.lat, trip.from.lon]).addTo(map);
       markerTo.setLatLng([trip.to.lat, trip.to.lon]).addTo(map);
       routeLine.setLatLngs([[trip.from.lat, trip.from.lon], [trip.to.lat, trip.to.lon]]);
-      if (recenter) map.fitBounds(routeLine.getBounds(), { padding: [70, 70] });
-      updatePrices();
+      if (recenter) map.fitBounds(routeLine.getBounds(), { padding: [80, 80] });
+      loadRoute();
     }
   };
 
@@ -453,6 +454,7 @@
   $("btn-back").onclick = () => showStep(1);
   $("row-from").onclick = () => showStep(1);
   $("row-to").onclick = () => showStep(2);
+  $("btn-entrance").onclick = e => { e.stopPropagation(); $("note").focus(); };
 
   $("btn-lang").onclick = () => {
     lang = lang === "uz" ? "ru" : lang === "ru" ? "en" : "uz";
@@ -491,7 +493,7 @@
       btn.classList.add("selected");
       trip.tier = btn.dataset.key;
       trip.mult = Number(btn.dataset.k);
-      updatePrices();
+      applyMetrics(trip.km, trip.minutes);
     };
   });
 
@@ -499,11 +501,18 @@
     const payload = {
       lat1: trip.from.lat, lon1: trip.from.lon, address_a: trip.from.name,
       lat2: trip.to.lat, lon2: trip.to.lon, address_b: trip.to.name,
-      km: trip.km, price: trip.price, tariff_class: trip.tier,
-      payment: $("pay").value, note: $("note").value.trim(), lang
+      km: trip.km, minutes: trip.minutes, price: trip.price,
+      tariff_class: trip.tier, payment: $("pay").value,
+      note: $("note").value.trim(), lang
     };
-    if (tg && tg.sendData) tg.sendData(JSON.stringify(payload));
-    else alert(JSON.stringify(payload, null, 2));
+    const raw = JSON.stringify(payload);
+    if (tg && tg.initDataUnsafe?.user && typeof tg.sendData === "function") {
+      tg.sendData(raw);
+      $("hint-txt").textContent = t().sent;
+    } else {
+      $("hint-txt").textContent = t().needKeyboard;
+      alert(JSON.stringify(payload, null, 2));
+    }
   };
 
   applyTranslations();
