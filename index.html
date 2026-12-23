@@ -9,380 +9,353 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
     :root {
-      --mt-ink: #0F172A;
-      --mt-accent: #10B981;
-      --mt-accent-dark: #059669;
-      --mt-surface: #FFFFFF;
-      --mt-soft: #F1F5F9;
-      --mt-line: #E2E8F0;
-      --mt-muted: #64748B;
-      --mt-radius: 18px;
+      --bg: #0F172A;
+      --green: #10B981;
+      --green-d: #059669;
+      --white: #FFFFFF;
+      --soft: #F1F5F9;
+      --line: #E2E8F0;
+      --muted: #64748B;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-    html, body, #mt-canvas { width: 100%; height: 100%; overflow: hidden; background: var(--mt-soft); color: var(--mt-ink); }
+    html, body, #map { width: 100%; height: 100%; overflow: hidden; background: #CBD5E1; color: var(--bg); }
 
-    .mt-header {
-      position: fixed; top: 12px; left: 12px; right: 12px; z-index: 650;
-      display: flex; justify-content: space-between; align-items: center; pointer-events: none;
+    /* Yuqori qadam indikatori */
+    .top-bar {
+      position: fixed; top: 12px; left: 12px; right: 12px; z-index: 800;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      pointer-events: none;
     }
-    .mt-badge {
-      pointer-events: auto; background: var(--mt-ink); color: #fff;
-      padding: 8px 14px; border-radius: 12px; font-weight: 800; font-size: 13px;
-      letter-spacing: 0.2px; box-shadow: 0 8px 20px rgba(15, 23, 42, .22);
-      display: flex; align-items: center; gap: 8px;
+    .step-pill {
+      pointer-events: auto; background: var(--bg); color: #fff;
+      padding: 9px 14px; border-radius: 999px; font-size: 13px; font-weight: 800;
+      box-shadow: 0 8px 20px rgba(15,23,42,.25);
     }
-    .mt-badge i {
-      width: 10px; height: 10px; border-radius: 3px; background: var(--mt-accent); display: inline-block;
-    }
-    .mt-locate {
-      pointer-events: auto; width: 42px; height: 42px; border-radius: 12px; border: none;
-      background: var(--mt-surface); color: var(--mt-ink); font-size: 18px; cursor: pointer;
-      box-shadow: 0 8px 20px rgba(15, 23, 42, .16);
+    .step-pill span { color: var(--green); }
+    .map-btns { display: flex; gap: 8px; pointer-events: auto; }
+    .icon-btn {
+      width: 42px; height: 42px; border-radius: 12px; border: none;
+      background: var(--white); color: var(--bg); font-size: 18px; cursor: pointer;
+      box-shadow: 0 8px 20px rgba(15,23,42,.18); display: grid; place-items: center;
     }
 
-    .mt-reticle {
-      position: fixed; left: 50%; top: 41%; transform: translate(-50%, -100%);
-      z-index: 600; pointer-events: none; display: flex; flex-direction: column; align-items: center;
+    /* Markaziy pin (faqat 1- va 2-qadamda) */
+    .pin-wrap {
+      position: fixed; left: 50%; top: 50%; transform: translate(-50%, -100%);
+      z-index: 700; pointer-events: none; display: flex; flex-direction: column; align-items: center;
     }
-    .mt-label {
-      background: var(--mt-ink); color: #fff; font-size: 12px; font-weight: 600;
+    .pin-text {
+      background: var(--bg); color: #fff; font-size: 12px; font-weight: 700;
       padding: 6px 12px; border-radius: 10px; margin-bottom: 6px;
       max-width: 240px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-      box-shadow: 0 6px 18px rgba(15, 23, 42, .25);
+      box-shadow: 0 6px 16px rgba(15,23,42,.28);
     }
-    .mt-marker {
+    .pin-circle {
       width: 22px; height: 22px; border-radius: 50%;
-      background: var(--mt-accent); border: 4px solid var(--mt-ink);
-      box-shadow: 0 6px 14px rgba(16, 185, 129, .45);
+      background: var(--green); border: 4px solid var(--bg);
+      box-shadow: 0 6px 16px rgba(16,185,129,.45);
     }
+    .pin-circle.b-mode { background: var(--bg); border-color: var(--green); }
 
-    .mt-dock {
-      position: fixed; left: 10px; right: 10px; bottom: 10px; z-index: 700;
-      background: var(--mt-surface); border-radius: 22px; padding: 14px;
-      box-shadow: 0 12px 36px rgba(15, 23, 42, .18); border: 1px solid var(--mt-line);
+    /* Pastki card */
+    .card {
+      position: fixed; left: 10px; right: 10px; bottom: 10px; z-index: 800;
+      background: var(--white); border-radius: 22px; padding: 14px;
+      box-shadow: 0 12px 34px rgba(15,23,42,.22); border: 1px solid var(--line);
     }
-    .mt-path {
-      display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px;
+    .addr-preview {
+      background: var(--soft); border-radius: 14px; padding: 12px;
+      font-size: 14px; font-weight: 700; margin-bottom: 10px;
+      display: flex; align-items: center; gap: 8px;
     }
-    .mt-stop {
-      display: flex; align-items: center; gap: 10px;
-      background: var(--mt-soft); border-radius: 13px; padding: 11px 12px; cursor: pointer;
-    }
-    .mt-stop-tag {
-      width: 22px; height: 22px; border-radius: 7px; font-size: 11px; font-weight: 800;
-      display: grid; place-items: center; flex: 0 0 auto;
-    }
-    .tag-from { background: var(--mt-accent); color: #fff; }
-    .tag-to { background: var(--mt-ink); color: #fff; }
-    .mt-stop-text { flex: 1; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .mt-placeholder { color: var(--mt-muted); font-weight: 500; }
+    .addr-preview small { color: var(--muted); font-weight: 600; display: block; font-size: 11px; }
+    .addr-preview .txt { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-    .mt-tiers {
-      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px;
-    }
-    .mt-tier {
-      border: 1.5px solid var(--mt-line); background: var(--mt-surface);
-      border-radius: 12px; padding: 8px 6px; text-align: center; cursor: pointer;
-    }
-    .mt-tier.selected { border-color: var(--mt-accent); background: #ECFDF5; }
-    .mt-tier strong { display: block; font-size: 12px; }
-    .mt-tier small { display: block; font-size: 11px; color: var(--mt-muted); margin-top: 2px; }
-
-    .mt-controls { display: flex; gap: 8px; margin-bottom: 10px; }
-    .mt-select, .mt-comment {
-      border: 1px solid var(--mt-line); background: var(--mt-soft);
-      border-radius: 12px; padding: 10px 11px; font-size: 13px; outline: none;
-    }
-    .mt-select { font-weight: 700; }
-    .mt-comment { flex: 1; }
-
-    .mt-submit {
-      width: 100%; border: none; border-radius: 14px; padding: 14px;
-      background: var(--mt-accent); color: #fff; font-size: 15px; font-weight: 800;
-      cursor: pointer; transition: background .15s;
-    }
-    .mt-submit:active { background: var(--mt-accent-dark); }
-
-    .mt-modal {
-      position: fixed; inset: 0; z-index: 1200; background: var(--mt-surface);
-      display: none; flex-direction: column; padding: 14px;
-    }
-    .mt-modal.visible { display: flex; }
-    .mt-modal-bar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
-    .mt-close {
-      width: 42px; height: 42px; border-radius: 12px; border: 1px solid var(--mt-line);
-      background: var(--mt-soft); font-size: 18px; cursor: pointer;
-    }
-    .mt-query {
-      flex: 1; height: 42px; border: 1.5px solid var(--mt-line); border-radius: 12px;
-      padding: 0 12px; font-size: 14px; outline: none; background: var(--mt-soft);
-    }
-    .mt-query:focus { border-color: var(--mt-accent); background: #fff; }
-    .mt-shortcuts { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 6px; }
-    .mt-pill {
-      flex: 0 0 auto; border: 1px solid var(--mt-line); background: var(--mt-soft);
+    .chips { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 8px; }
+    .chip {
+      flex: 0 0 auto; border: 1px solid var(--line); background: var(--soft);
       border-radius: 999px; padding: 7px 12px; font-size: 12px; font-weight: 700; cursor: pointer;
     }
-    .mt-results { flex: 1; overflow-y: auto; }
-    .mt-row { padding: 12px 6px; border-bottom: 1px solid var(--mt-line); cursor: pointer; }
-    .mt-row b { display: block; font-size: 14px; }
-    .mt-row span { display: block; font-size: 12px; color: var(--mt-muted); margin-top: 2px; }
 
-    .mt-pin-confirm {
-      position: fixed; left: 14px; right: 14px; bottom: 18px; z-index: 1100; display: none;
+    .row-btns { display: flex; gap: 8px; }
+    .btn {
+      width: 100%; border: none; border-radius: 14px; padding: 14px;
+      font-size: 15px; font-weight: 800; cursor: pointer;
     }
-    .mt-pin-confirm.visible { display: block; }
+    .btn-primary { background: var(--green); color: #fff; }
+    .btn-primary:active { background: var(--green-d); }
+    .btn-ghost { background: var(--soft); color: var(--bg); width: auto; padding: 14px 16px; }
+
+    /* 3-qadam (buyurtma) */
+    .summary {
+      background: var(--soft); border-radius: 14px; padding: 10px 12px; margin-bottom: 10px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .sum-row { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; cursor: pointer; }
+    .sum-row b { width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; font-size: 11px; color: #fff; flex: 0 0 auto; }
+    .sum-a { background: var(--green); }
+    .sum-b { background: var(--bg); }
+    .sum-txt { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sum-edit { color: var(--green-d); font-size: 12px; font-weight: 800; }
+
+    .tiers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
+    .tier {
+      border: 1.5px solid var(--line); background: var(--white); border-radius: 12px;
+      padding: 8px 5px; text-align: center; cursor: pointer;
+    }
+    .tier.active { border-color: var(--green); background: #ECFDF5; }
+    .tier strong { display: block; font-size: 12px; }
+    .tier small { display: block; font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+
+    .meta { display: flex; gap: 8px; margin-bottom: 10px; }
+    .meta select, .meta input {
+      border: 1px solid var(--line); background: var(--soft); border-radius: 12px;
+      padding: 10px; font-size: 13px; outline: none;
+    }
+    .meta select { font-weight: 700; }
+    .meta input { flex: 1; }
+
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
-  <div id="mt-canvas"></div>
+  <div id="map"></div>
 
-  <div class="mt-header">
-    <div class="mt-badge"><i></i> Mustafio Taxio</div>
-    <button class="mt-locate" id="btn-gps" title="Joylashuvni aniqlash">◎</button>
+  <div class="top-bar">
+    <div class="step-pill" id="step-title"><span>1/3</span> • Qayerdan?</div>
+    <div class="map-btns">
+      <button class="icon-btn" id="btn-sat" title="Sputnik / Xarita">🛰</button>
+      <button class="icon-btn" id="btn-gps" title="Mening joylashuvim">◎</button>
+    </div>
   </div>
 
-  <div class="mt-reticle">
-    <div class="mt-label" id="reticle-text">Manzil aniqlanmoqda...</div>
-    <div class="mt-marker"></div>
+  <div class="pin-wrap" id="pin-wrap">
+    <div class="pin-text" id="pin-text">Xaritani suring...</div>
+    <div class="pin-circle" id="pin-circle"></div>
   </div>
 
-  <section class="mt-dock" id="panel-main">
-    <div class="mt-path">
-      <div class="mt-stop" data-target="from">
-        <span class="mt-stop-tag tag-from">A</span>
-        <span class="mt-stop-text" id="view-from">Qayerdan</span>
+  <!-- 1- va 2-qadam paneli -->
+  <section class="card" id="step-pick">
+    <div class="addr-preview">
+      <div class="txt">
+        <small id="pick-label">Boshlash nuqtasi (A)</small>
+        <span id="pick-addr">Aniqlanmoqda...</span>
       </div>
-      <div class="mt-stop" data-target="to">
-        <span class="mt-stop-tag tag-to">B</span>
-        <span class="mt-stop-text mt-placeholder" id="view-to">Qayerga boramiz?</span>
+    </div>
+    <div class="chips" id="preset-chips">
+      <button class="chip" data-p="Mehnatobod (151 km)|41.1485|72.0760">Mehnatobod</button>
+      <button class="chip" data-p="Uchqo‘rg‘on|41.1167|72.0833">Uchqo‘rg‘on</button>
+      <button class="chip" data-p="Qayqi|41.0632|72.0262">Qayqi</button>
+      <button class="chip" data-p="Namangan|41.0011|71.6683">Namangan</button>
+      <button class="chip" data-p="Toshkent|41.2995|69.2401">Toshkent</button>
+    </div>
+    <div class="row-btns">
+      <button class="btn btn-ghost hidden" id="btn-back">←</button>
+      <button class="btn btn-primary" id="btn-confirm">A nuqtani tasdiqlash</button>
+    </div>
+  </section>
+
+  <!-- 3-qadam paneli (Buyurtma) -->
+  <section class="card hidden" id="step-order">
+    <div class="summary">
+      <div class="sum-row" id="edit-a">
+        <b class="sum-a">A</b>
+        <span class="sum-txt" id="out-a"></span>
+        <span class="sum-edit">O‘zgartirish</span>
+      </div>
+      <div class="sum-row" id="edit-b">
+        <b class="sum-b">B</b>
+        <span class="sum-txt" id="out-b"></span>
+        <span class="sum-edit">O‘zgartirish</span>
       </div>
     </div>
 
-    <div class="mt-tiers" id="tier-grid">
-      <button class="mt-tier selected" data-key="lite" data-k="1.0"><strong>Lite</strong><small id="cost-lite">—</small></button>
-      <button class="mt-tier" data-key="standard" data-k="1.25"><strong>Stand.</strong><small id="cost-standard">—</small></button>
-      <button class="mt-tier" data-key="comfort" data-k="1.6"><strong>Comfort</strong><small id="cost-comfort">—</small></button>
-      <button class="mt-tier" data-key="business" data-k="2.3"><strong>Busin.</strong><small id="cost-business">—</small></button>
+    <div class="tiers">
+      <button class="tier active" data-key="lite" data-k="1.0"><strong>Lite</strong><small id="p-lite">—</small></button>
+      <button class="tier" data-key="standard" data-k="1.25"><strong>Stand.</strong><small id="p-standard">—</small></button>
+      <button class="tier" data-key="comfort" data-k="1.6"><strong>Comfort</strong><small id="p-comfort">—</small></button>
+      <button class="tier" data-key="business" data-k="2.3"><strong>Busin.</strong><small id="p-business">—</small></button>
     </div>
 
-    <div class="mt-controls">
-      <select class="mt-select" id="pay-method">
+    <div class="meta">
+      <select id="pay">
         <option value="naqd">Naqd</option>
         <option value="karta">Karta</option>
         <option value="click">Click</option>
       </select>
-      <input class="mt-comment" id="trip-note" maxlength="120" placeholder="Mo‘ljal yoki izoh..." />
+      <input id="note" maxlength="120" placeholder="Mo‘ljal yoki izoh..." />
     </div>
 
-    <button class="mt-submit" id="btn-order">Manzilni tanlang</button>
+    <button class="btn btn-primary" id="btn-send">Buyurtma berish</button>
   </section>
-
-  <section class="mt-modal" id="search-modal">
-    <div class="mt-modal-bar">
-      <button class="mt-close" id="btn-close">←</button>
-      <input class="mt-query" id="search-input" placeholder="Ko‘cha, bekat yoki joy nomi..." />
-    </div>
-    <div class="mt-shortcuts">
-      <button class="mt-pill" id="btn-map-pick">Xaritadan belgilash</button>
-      <button class="mt-pill" data-p="Mehnatobod (151 km)|41.1485|72.0760">Mehnatobod</button>
-      <button class="mt-pill" data-p="Uchqo‘rg‘on|41.1167|72.0833">Uchqo‘rg‘on</button>
-      <button class="mt-pill" data-p="Namangan|41.0011|71.6683">Namangan</button>
-      <button class="mt-pill" data-p="Toshkent|41.2995|69.2401">Toshkent</button>
-    </div>
-    <div class="mt-results" id="search-results"></div>
-  </section>
-
-  <div class="mt-pin-confirm" id="confirm-wrap">
-    <button class="mt-submit" id="btn-confirm">Shu nuqtani tasdiqlash</button>
-  </div>
 
 <script>
-  (() => {
-    const webapp = window.Telegram?.WebApp;
-    if (webapp) { webapp.ready(); webapp.expand(); }
+(() => {
+  const tg = window.Telegram?.WebApp;
+  if (tg) { tg.ready(); tg.expand(); }
 
-    const trip = {
-      from: { lat: 41.1167, lon: 72.0833, title: "Uchqo‘rg‘on" },
-      to: { lat: 41.1485, lon: 72.0760, title: "" },
-      readyTo: false,
-      tier: "lite",
-      factor: 1.0,
-      distance: 0,
-      total: 0
-    };
+  const $ = id => document.getElementById(id);
+  const fmt = n => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " so'm";
 
-    let editing = "from";
-    let mapSelecting = false;
-    let debounceId = null;
+  const map = L.map("map", { zoomControl: false }).setView([41.0632, 72.0262], 15);
+  const osm = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 });
+  const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19 });
+  osm.addTo(map);
+  let isSat = false;
 
-    const map = L.map("mt-canvas", { zoomControl: false }).setView([trip.from.lat, trip.from.lon], 14);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png").addTo(map);
-    const routePath = L.polyline([], { color: "#0F172A", weight: 4, dashArray: "6,6" }).addTo(map);
+  const line = L.polyline([], { color: "#0F172A", weight: 4 }).addTo(map);
+  const mA = L.marker([41.0632, 72.0262]).bindTooltip("A", { permanent: true });
+  const mB = L.marker([41.1485, 72.0760]).bindTooltip("B", { permanent: true });
 
-    const $ = id => document.getElementById(id);
-    const formatUzs = v => Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " so'm";
+  let step = 1; // 1: A tanlash, 2: B tanlash, 3: Buyurtma
+  const data = {
+    A: { lat: 41.0632, lon: 72.0262, name: "Qayqi" },
+    B: { lat: 41.1485, lon: 72.0760, name: "Mehnatobod" },
+    tier: "lite", mult: 1.0, km: 1, price: 8000
+  };
 
-    const calcRoadKm = (p1, p2) => {
-      const rad = d => d * Math.PI / 180;
-      const dLat = rad(p2.lat - p1.lat), dLon = rad(p2.lon - p1.lon);
-      const a = Math.sin(dLat / 2) ** 2 + Math.cos(rad(p1.lat)) * Math.cos(rad(p2.lat)) * Math.sin(dLon / 2) ** 2;
-      return Math.max(0.5, Number((12742 * Math.asin(Math.sqrt(a)) * 1.28).toFixed(1)));
-    };
+  const kmBetween = (a, b) => {
+    const r = d => d * Math.PI / 180;
+    const h = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lon - a.lon) / 2) ** 2;
+    return Math.max(0.5, Number((12742 * Math.asin(Math.sqrt(h)) * 1.28).toFixed(1)));
+  };
 
-    const resolveAddress = async (lat, lon) => {
-      try {
-        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&accept-language=uz`);
-        const json = await res.json();
-        return json.display_name ? json.display_name.split(",").slice(0, 2).join(", ") : `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
-      } catch {
-        return `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
-      }
-    };
+  const getAddr = async (lat, lon) => {
+    try {
+      const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&accept-language=uz`);
+      const j = await res.json();
+      return j.display_name ? j.display_name.split(",").slice(0, 2).join(", ") : `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+    } catch { return `${lat.toFixed(4)}, ${lon.toFixed(4)}`; }
+  };
 
-    const refreshView = () => {
-      $("view-from").textContent = trip.from.title || "Qayerdan";
-      $("view-to").textContent = trip.readyTo && trip.to.title ? trip.to.title : "Qayerga boramiz?";
-      $("view-to").classList.toggle("mt-placeholder", !(trip.readyTo && trip.to.title));
-
-      if (trip.readyTo) {
-        routePath.setLatLngs([[trip.from.lat, trip.from.lon], [trip.to.lat, trip.to.lon]]);
-        trip.distance = calcRoadKm(trip.from, trip.to);
-        document.querySelectorAll(".mt-tier").forEach(btn => {
-          const k = Number(btn.dataset.k);
-          const key = btn.dataset.key;
-          const sum = Math.max(Math.round(((4000 + trip.distance * 2200) * k) / 500) * 500, Math.round(8000 * k));
-          $(`cost-${key}`).textContent = formatUzs(sum);
-          if (key === trip.tier) trip.total = sum;
-        });
-        $("btn-order").textContent = `Buyurtma • ${trip.distance} km • ${formatUzs(trip.total)}`;
-      } else {
-        routePath.setLatLngs([]);
-        $("btn-order").textContent = "Qayerga borishni tanlang";
-      }
-    };
-
-    const openPicker = slot => {
-      editing = slot;
-      $("search-modal").classList.add("visible");
-      $("search-input").value = "";
-      $("search-results").innerHTML = "";
-      $("search-input").focus();
-    };
-
-    const closePicker = () => $("search-modal").classList.remove("visible");
-
-    const applyLocation = (slot, title, lat, lon) => {
-      trip[slot] = { lat: Number(lat), lon: Number(lon), title };
-      if (slot === "to") trip.readyTo = true;
-      closePicker();
-      map.setView([lat, lon], 14);
-      refreshView();
-    };
-
-    map.on("moveend", async () => {
-      const center = map.getCenter();
-      $("reticle-text").textContent = "Aniqlanmoqda...";
-      const name = await resolveAddress(center.lat, center.lng);
-      $("reticle-text").textContent = (mapSelecting ? (editing === "from" ? "A: " : "B: ") : "") + name;
+  const updatePrices = () => {
+    data.km = kmBetween(data.A, data.B);
+    document.querySelectorAll(".tier").forEach(btn => {
+      const m = Number(btn.dataset.k);
+      const k = btn.dataset.key;
+      const sum = Math.max(Math.round(((4000 + data.km * 2200) * m) / 500) * 500, Math.round(8000 * m));
+      $(`p-${k}`).textContent = fmt(sum);
+      if (k === data.tier) data.price = sum;
     });
+    $("btn-send").textContent = `Buyurtma • ${data.km} km • ${fmt(data.price)}`;
+  };
 
-    document.querySelectorAll(".mt-stop").forEach(el => {
-      el.addEventListener("click", () => openPicker(el.dataset.target));
+  const showStep = s => {
+    step = s;
+    const isOrder = s === 3;
+    $("step-pick").classList.toggle("hidden", isOrder);
+    $("step-order").classList.toggle("hidden", !isOrder);
+    $("pin-wrap").classList.toggle("hidden", isOrder);
+    $("btn-back").classList.toggle("hidden", s !== 2);
+    $("pin-circle").classList.toggle("b-mode", s === 2);
+
+    if (s === 1) {
+      $("step-title").innerHTML = "<span>1/3</span> • Qayerdan?";
+      $("pick-label").textContent = "Boshlash nuqtasi (A)";
+      $("btn-confirm").textContent = "A nuqtani tasdiqlash";
+      $("pick-addr").textContent = data.A.name;
+      $("pin-text").textContent = data.A.name;
+      map.removeLayer(mA); map.removeLayer(mB); line.setLatLngs([]);
+      map.setView([data.A.lat, data.A.lon], 15);
+    } else if (s === 2) {
+      $("step-title").innerHTML = "<span>2/3</span> • Qayerga?";
+      $("pick-label").textContent = "Yetib borish nuqtasi (B)";
+      $("btn-confirm").textContent = "B nuqtani tasdiqlash";
+      $("pick-addr").textContent = data.B.name;
+      $("pin-text").textContent = data.B.name;
+      mA.setLatLng([data.A.lat, data.A.lon]).addTo(map);
+      map.removeLayer(mB); line.setLatLngs([]);
+      map.setView([data.B.lat, data.B.lon], 15);
+    } else {
+      $("step-title").innerHTML = "<span>3/3</span> • Buyurtma";
+      $("out-a").textContent = data.A.name;
+      $("out-b").textContent = data.B.name;
+      mA.setLatLng([data.A.lat, data.A.lon]).addTo(map);
+      mB.setLatLng([data.B.lat, data.B.lon]).addTo(map);
+      line.setLatLngs([[data.A.lat, data.A.lon], [data.B.lat, data.B.lon]]);
+      map.fitBounds(line.getBounds(), { padding: [70, 70] });
+      updatePrices();
+    }
+  };
+
+  map.on("moveend", async () => {
+    if (step === 3) return;
+    const c = map.getCenter();
+    $("pin-text").textContent = "Aniqlanmoqda...";
+    const addr = await getAddr(c.lat, c.lng);
+    $("pin-text").textContent = addr;
+    $("pick-addr").textContent = addr;
+    const key = step === 1 ? "A" : "B";
+    data[key] = { lat: c.lat, lon: c.lng, name: addr };
+  });
+
+  $("btn-confirm").addEventListener("click", () => {
+    if (step === 1) showStep(2);
+    else if (step === 2) showStep(3);
+  });
+  $("btn-back").addEventListener("click", () => showStep(1));
+  $("edit-a").addEventListener("click", () => showStep(1));
+  $("edit-b").addEventListener("click", () => showStep(2));
+
+  document.querySelectorAll(".chip").forEach(ch => {
+    ch.addEventListener("click", () => {
+      const [name, lat, lon] = ch.dataset.p.split("|");
+      const key = step === 1 ? "A" : "B";
+      data[key] = { lat: Number(lat), lon: Number(lon), name };
+      $("pick-addr").textContent = name;
+      $("pin-text").textContent = name;
+      map.setView([data[key].lat, data[key].lon], 15);
     });
+  });
 
-    $("btn-close").addEventListener("click", closePicker);
+  $("btn-sat").addEventListener("click", () => {
+    if (isSat) { map.removeLayer(sat); osm.addTo(map); }
+    else { map.removeLayer(osm); sat.addTo(map); }
+    isSat = !isSat;
+  });
 
-    $("btn-map-pick").addEventListener("click", () => {
-      mapSelecting = true;
-      closePicker();
-      $("panel-main").style.display = "none";
-      $("btn-gps").style.display = "none";
-      $("confirm-wrap").classList.add("visible");
-      $("btn-confirm").textContent = editing === "from" ? "A nuqtani tasdiqlash" : "B nuqtani tasdiqlash";
-      map.setView([trip[editing].lat, trip[editing].lon], 15);
-    });
-
-    $("btn-confirm").addEventListener("click", () => {
-      const center = map.getCenter();
-      const label = $("reticle-text").textContent.replace(/^[AB]:\s*/, "");
-      trip[editing] = { lat: center.lat, lon: center.lng, title: label };
-      if (editing === "to") trip.readyTo = true;
-      mapSelecting = false;
-      $("confirm-wrap").classList.remove("visible");
-      $("panel-main").style.display = "block";
-      $("btn-gps").style.display = "block";
-      refreshView();
-    });
-
-    document.querySelectorAll(".mt-pill[data-p]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const [title, lat, lon] = btn.dataset.p.split("|");
-        applyLocation(editing, title, lat, lon);
-      });
-    });
-
-    $("search-input").addEventListener("input", e => {
-      clearTimeout(debounceId);
-      const q = e.target.value.trim();
-      if (q.length < 2) return;
-      debounceId = setTimeout(async () => {
-        try {
-          const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&countrycodes=uz&accept-language=uz&q=${encodeURIComponent(q)}`);
-          const items = await r.json();
-          const host = $("search-results");
-          host.innerHTML = "";
-          items.forEach(item => {
-            const parts = item.display_name.split(",");
-            const row = document.createElement("div");
-            row.className = "mt-row";
-            row.innerHTML = `<b>${parts[0]}</b><span>${parts.slice(1, 3).join(", ")}</span>`;
-            row.addEventListener("click", () => applyLocation(editing, parts.slice(0, 2).join(", "), item.lat, item.lon));
-            host.appendChild(row);
-          });
-        } catch {}
-      }, 300);
-    });
-
-    document.querySelectorAll(".mt-tier").forEach(btn => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".mt-tier").forEach(x => x.classList.remove("selected"));
-        btn.classList.add("selected");
-        trip.tier = btn.dataset.key;
-        trip.factor = Number(btn.dataset.k);
-        refreshView();
-      });
-    });
-
-    const detectGPS = () => {
-      if (!navigator.geolocation) return;
-      navigator.geolocation.getCurrentPosition(async pos => {
+  const goGPS = () => {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      async pos => {
         const { latitude, longitude } = pos.coords;
-        map.setView([latitude, longitude], 15);
-        const addr = await resolveAddress(latitude, longitude);
-        trip.from = { lat: latitude, lon: longitude, title: addr };
-        refreshView();
-      });
-    };
+        map.setView([latitude, longitude], 16);
+        const addr = await getAddr(latitude, longitude);
+        if (step === 1) data.A = { lat: latitude, lon: longitude, name: addr };
+        else if (step === 2) data.B = { lat: latitude, lon: longitude, name: addr };
+        $("pick-addr").textContent = addr;
+        $("pin-text").textContent = addr;
+      },
+      () => {},
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  };
+  $("btn-gps").addEventListener("click", goGPS);
 
-    $("btn-gps").addEventListener("click", detectGPS);
-
-    $("btn-order").addEventListener("click", () => {
-      if (!trip.readyTo) return openPicker("to");
-      const orderPayload = {
-        lat1: trip.from.lat, lon1: trip.from.lon, address_a: trip.from.title,
-        lat2: trip.to.lat, lon2: trip.to.lon, address_b: trip.to.title,
-        km: trip.distance, price: trip.total, tariff_class: trip.tier,
-        payment: $("pay-method").value,
-        note: $("trip-note").value.trim()
-      };
-      if (webapp && webapp.sendData) webapp.sendData(JSON.stringify(orderPayload));
-      else alert(JSON.stringify(orderPayload, null, 2));
+  document.querySelectorAll(".tier").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tier").forEach(x => x.classList.remove("active"));
+      btn.classList.add("active");
+      data.tier = btn.dataset.key;
+      data.mult = Number(btn.dataset.k);
+      updatePrices();
     });
+  });
 
-    refreshView();
-    detectGPS();
-  })();
+  $("btn-send").addEventListener("click", () => {
+    const payload = {
+      lat1: data.A.lat, lon1: data.A.lon, address_a: data.A.name,
+      lat2: data.B.lat, lon2: data.B.lon, address_b: data.B.name,
+      km: data.km, price: data.price, tariff_class: data.tier,
+      payment: $("pay").value, note: $("note").value.trim()
+    };
+    if (tg && tg.sendData) tg.sendData(JSON.stringify(payload));
+    else alert(JSON.stringify(payload, null, 2));
+  });
+
+  showStep(1);
+  goGPS();
+})();
 </script>
 </body>
 </html>
