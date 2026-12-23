@@ -8,38 +8,95 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
-    :root { --y:#FFD600; --b:#111111; --g:#F4F4F6; --m:#6B7280; --w:#FFFFFF; }
+    :root { --y:#FFD600; --b:#111111; --g:#F4F4F6; --m:#6B7280; --w:#FFFFFF; --ok:#16A34A; }
     * { box-sizing:border-box; margin:0; padding:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
     body { background:var(--g); color:var(--b); height:100vh; overflow:hidden; display:flex; flex-direction:column; }
     #map { flex:1; width:100%; height:100%; }
+
     .top {
       position:fixed; top:10px; left:10px; right:10px; z-index:1000;
-      display:flex; justify-content:space-between; align-items:center; pointer-events:none;
+      display:flex; justify-content:space-between; align-items:center; gap:8px; pointer-events:none;
     }
     .brand {
       pointer-events:auto; background:var(--b); color:var(--y);
       padding:7px 12px; border-radius:999px; font-weight:800; font-size:13px;
-      display:flex; align-items:center; gap:7px; box-shadow:0 4px 14px rgba(0,0,0,.2);
+      display:flex; align-items:center; gap:7px; box-shadow:0 4px 14px rgba(0,0,0,.22);
     }
     .logo { width:20px; height:20px; border-radius:5px; background:var(--y); color:var(--b); display:grid; place-items:center; font-weight:900; }
-    .gps-btn {
-      pointer-events:auto; background:var(--w); color:var(--b); border:none;
-      padding:8px 12px; border-radius:999px; font-weight:700; font-size:12px; cursor:pointer;
+    .top-actions { display:flex; gap:6px; pointer-events:auto; }
+    .chip-btn {
+      background:var(--w); color:var(--b); border:none;
+      padding:8px 11px; border-radius:999px; font-weight:700; font-size:12px; cursor:pointer;
       box-shadow:0 4px 14px rgba(0,0,0,.15);
     }
+
+    /* Markaziy pin (xaritani surib tanlash uchun) */
+    .center-pin {
+      position:fixed; left:50%; top:38%; transform:translate(-50%,-100%);
+      z-index:900; pointer-events:none; display:flex; flex-direction:column; align-items:center;
+    }
+    .pin-badge {
+      background:var(--b); color:var(--y); font-size:11px; font-weight:800;
+      padding:4px 9px; border-radius:999px; margin-bottom:4px; box-shadow:0 4px 12px rgba(0,0,0,.25);
+      white-space:nowrap;
+    }
+    .pin-head {
+      width:26px; height:26px; border-radius:50% 50% 50% 0; transform:rotate(-45deg);
+      background:var(--y); border:3px solid var(--b); box-shadow:0 6px 14px rgba(0,0,0,.3);
+    }
+
     .sheet {
       position:fixed; bottom:0; left:0; right:0; z-index:1000;
-      background:var(--w); border-radius:22px 22px 0 0; padding:12px 14px 18px;
-      box-shadow:0 -8px 28px rgba(0,0,0,.14);
+      background:var(--w); border-radius:22px 22px 0 0; padding:10px 14px 16px;
+      box-shadow:0 -8px 28px rgba(0,0,0,.16); max-height:66vh; overflow-y:auto;
     }
     .bar { width:38px; height:4px; background:#D4D4D8; border-radius:99px; margin:0 auto 10px; }
-    .row-inp {
-      background:var(--g); border-radius:12px; padding:10px 12px;
-      display:flex; align-items:center; gap:8px; margin-bottom:8px; font-size:13px; font-weight:600;
+
+    .mode-switch { display:grid; grid-template-columns:1fr 1fr auto; gap:6px; margin-bottom:8px; }
+    .mode-btn {
+      padding:8px 10px; border-radius:12px; border:1.5px solid #E4E4E7; background:var(--g);
+      font-size:12px; font-weight:800; cursor:pointer; text-align:left;
     }
-    .dot-a { width:9px; height:9px; border-radius:50%; background:var(--y); border:2px solid var(--b); }
-    .dot-b { width:9px; height:9px; border-radius:50%; background:var(--b); }
-    .classes { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin:8px 0; }
+    .mode-btn.active { background:var(--b); color:var(--y); border-color:var(--b); }
+    .swap-btn {
+      padding:8px 11px; border-radius:12px; border:1.5px solid #E4E4E7; background:var(--w);
+      font-size:13px; font-weight:900; cursor:pointer;
+    }
+
+    .addr-box {
+      background:var(--g); border-radius:14px; padding:8px 10px; margin-bottom:8px;
+      border:1.5px solid transparent;
+    }
+    .addr-box.focused { border-color:var(--b); background:#FAFAFA; }
+    .addr-line { display:flex; align-items:center; gap:8px; }
+    .dot-a { width:10px; height:10px; border-radius:50%; background:var(--y); border:2px solid var(--b); flex:0 0 auto; }
+    .dot-b { width:10px; height:10px; border-radius:50%; background:var(--b); flex:0 0 auto; }
+    .addr-inp {
+      flex:1; border:none; background:transparent; font-size:13px; font-weight:600; color:var(--b); outline:none;
+    }
+    .mini-act {
+      border:none; background:#E4E4E7; color:var(--b); border-radius:8px;
+      padding:5px 8px; font-size:11px; font-weight:700; cursor:pointer;
+    }
+    .addr-sub { font-size:11px; color:var(--m); margin-top:4px; padding-left:18px; }
+
+    .results {
+      background:var(--w); border:1px solid #E4E4E7; border-radius:12px;
+      margin-bottom:8px; max-height:140px; overflow-y:auto; display:none;
+    }
+    .res-item {
+      padding:9px 11px; font-size:12px; border-bottom:1px solid #F4F4F6; cursor:pointer;
+    }
+    .res-item:last-child { border-bottom:none; }
+    .res-item:hover { background:#FFFBE0; }
+
+    .presets { display:flex; gap:6px; overflow-x:auto; padding-bottom:4px; margin-bottom:8px; }
+    .preset {
+      flex:0 0 auto; background:var(--g); border:1px solid #E4E4E7; border-radius:999px;
+      padding:6px 10px; font-size:11px; font-weight:700; cursor:pointer;
+    }
+
+    .classes { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin:6px 0 8px; }
     .cls {
       background:var(--g); border:2px solid transparent; border-radius:14px;
       padding:8px 6px; text-align:left; cursor:pointer;
@@ -47,12 +104,14 @@
     .cls.active { background:#FFFBE0; border-color:var(--y); }
     .cls b { display:block; font-size:12px; }
     .cls span { display:block; font-size:11px; color:var(--m); margin-top:2px; }
-    .pays { display:flex; gap:6px; margin-bottom:10px; }
+
+    .pays { display:flex; gap:6px; margin-bottom:8px; }
     .pay {
       flex:1; padding:8px; border-radius:10px; border:1.5px solid #E4E4E7;
       background:var(--w); font-size:12px; font-weight:700; cursor:pointer;
     }
     .pay.active { border-color:var(--b); background:var(--g); }
+
     .note {
       width:100%; background:var(--g); border:none; border-radius:12px;
       padding:10px 12px; font-size:13px; margin-bottom:10px; outline:none;
@@ -61,18 +120,60 @@
       width:100%; background:var(--y); color:var(--b); border:none;
       border-radius:14px; padding:14px; font-size:15px; font-weight:900; cursor:pointer;
     }
+    .status { font-size:11px; color:var(--m); text-align:center; margin-top:6px; }
   </style>
 </head>
 <body>
   <div class="top">
     <div class="brand"><span class="logo">M</span>Mustafio Taxio</div>
-    <button class="gps-btn" onclick="locateMe()">📍 GPS</button>
+    <div class="top-actions">
+      <button class="chip-btn" onclick="locateMe(true)">📍 GPS → A</button>
+      <button class="chip-btn" onclick="useCenterForActive()">📌 Markazni qo‘y</button>
+    </div>
   </div>
+
+  <div class="center-pin">
+    <div class="pin-badge" id="pin-badge">A: Boshlash</div>
+    <div class="pin-head"></div>
+  </div>
+
   <div id="map"></div>
+
   <div class="sheet">
     <div class="bar"></div>
-    <div class="row-inp"><span class="dot-a"></span><span id="a-txt">A: GPS aniqlanmoqda...</span></div>
-    <div class="row-inp"><span class="dot-b"></span><span id="b-txt">B: Xaritadan manzilni bosing</span></div>
+
+    <div class="mode-switch">
+      <button class="mode-btn active" id="mode-a" onclick="setTarget('A')">🟡 A: Boshlash</button>
+      <button class="mode-btn" id="mode-b" onclick="setTarget('B')">⚫ B: Yetib borish</button>
+      <button class="swap-btn" onclick="swapAB()" title="Almashtirish">⇅</button>
+    </div>
+
+    <div class="addr-box focused" id="box-a">
+      <div class="addr-line">
+        <span class="dot-a"></span>
+        <input id="inp-a" class="addr-inp" placeholder="A manzilni yozing yoki qidiring..." onfocus="setTarget('A')" oninput="onSearchInput('A', this.value)" />
+        <button class="mini-act" onclick="locateMe(true)">GPS</button>
+      </div>
+      <div class="addr-sub" id="sub-a">41.1167, 72.0833</div>
+    </div>
+
+    <div class="addr-box" id="box-b">
+      <div class="addr-line">
+        <span class="dot-b"></span>
+        <input id="inp-b" class="addr-inp" placeholder="B manzilni yozing yoki qidiring..." onfocus="setTarget('B')" oninput="onSearchInput('B', this.value)" />
+        <button class="mini-act" onclick="focusMapOn('B')">Xarita</button>
+      </div>
+      <div class="addr-sub" id="sub-b">41.1230, 72.0950</div>
+    </div>
+
+    <div class="results" id="results"></div>
+
+    <div class="presets">
+      <button class="preset" onclick="applyPreset('Mehnatobod (151 km)', 41.1485, 72.0760)">🚉 Mehnatobod / 151 km</button>
+      <button class="preset" onclick="applyPreset('Uchqo‘rg‘on markazi', 41.1167, 72.0833)">🏙 Uchqo‘rg‘on</button>
+      <button class="preset" onclick="applyPreset('Namangan vokzal', 41.0011, 71.6683)">🚆 Namangan</button>
+      <button class="preset" onclick="applyPreset('Toshkent markaz', 41.2995, 69.2401)">🌆 Toshkent</button>
+    </div>
 
     <div class="classes">
       <button class="cls active" onclick="setCls('lite',1.0,this)"><b>🚗 Lite</b><span id="p-lite">—</span></button>
@@ -89,78 +190,208 @@
 
     <input id="note" class="note" type="text" maxlength="120" placeholder="Izoh (masalan: 3-pod'ezd, konditsioner)" />
     <button class="cta" id="order-btn" onclick="submitOrder()">TAKSIGA BUYURTMA BERISH</button>
+    <div class="status" id="status-txt">Xaritani suring yoki A/B ga manzil yozing</div>
   </div>
 
 <script>
-  const tg = window.Telegram.WebApp;
-  tg.ready(); tg.expand();
+  const tg = window.Telegram?.WebApp;
+  if (tg) { tg.ready(); tg.expand(); }
 
-  let a = [41.1167, 72.0833], b = [41.1230, 72.0950];
-  let cls = "lite", mult = 1.0, pay = "naqd", km = 1.5, price = 8000;
+  let target = "A"; // Qaysi nuqta tahrirlanmoqda: 'A' yoki 'B'
+  let searchTimer = null;
 
-  const map = L.map("map", { zoomControl: false }).setView(a, 14);
+  let state = {
+    A: { lat: 41.1167, lon: 72.0833, label: "Uchqo‘rg‘on" },
+    B: { lat: 41.1485, lon: 72.0760, label: "Mehnatobod (151 km)" },
+    cls: "lite", mult: 1.0, pay: "naqd", km: 1.5, price: 8000
+  };
+
+  const map = L.map("map", { zoomControl: false }).setView([state.A.lat, state.A.lon], 13);
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png").addTo(map);
-  const mA = L.circleMarker(a, { radius:8, color:"#111", weight:3, fillColor:"#FFD600", fillOpacity:1 }).addTo(map);
-  const mB = L.circleMarker(b, { radius:8, color:"#111", weight:2, fillColor:"#111", fillOpacity:1 }).addTo(map);
-  const line = L.polyline([a, b], { color:"#111", weight:4 }).addTo(map);
 
-  function haversine(p1, p2) {
+  const markerA = L.marker([state.A.lat, state.A.lon], { draggable: true }).addTo(map).bindTooltip("A", { permanent: true, direction: "top" });
+  const markerB = L.marker([state.B.lat, state.B.lon], { draggable: true }).addTo(map).bindTooltip("B", { permanent: true, direction: "top" });
+  const routeLine = L.polyline([[state.A.lat, state.A.lon], [state.B.lat, state.B.lon]], { color: "#111", weight: 4 }).addTo(map);
+
+  function haversineKm(a, b) {
     const R = 6371, toR = x => x * Math.PI / 180;
-    const dLat = toR(p2[0]-p1[0]), dLon = toR(p2[1]-p1[1]);
-    const h = Math.sin(dLat/2)**2 + Math.cos(toR(p1[0]))*Math.cos(toR(p2[0]))*Math.sin(dLon/2)**2;
+    const dLat = toR(b.lat - a.lat), dLon = toR(b.lon - a.lon);
+    const h = Math.sin(dLat/2)**2 + Math.cos(toR(a.lat))*Math.cos(toR(b.lat))*Math.sin(dLon/2)**2;
     return 2 * R * Math.asin(Math.sqrt(h)) * 1.3;
   }
 
-  function fmt(n) { return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " so'm"; }
+  function fmtSom(n) {
+    return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " so'm";
+  }
 
-  function recalc() {
-    km = Math.max(0.5, Number(haversine(a, b).toFixed(1)));
+  function setTarget(t) {
+    target = t;
+    document.getElementById("mode-a").classList.toggle("active", t === "A");
+    document.getElementById("mode-b").classList.toggle("active", t === "B");
+    document.getElementById("box-a").classList.toggle("focused", t === "A");
+    document.getElementById("box-b").classList.toggle("focused", t === "B");
+    document.getElementById("pin-badge").textContent = t === "A" ? "🟡 A: Boshlash" : "⚫ B: Yetib borish";
+  }
+
+  function syncUI() {
+    markerA.setLatLng([state.A.lat, state.A.lon]);
+    markerB.setLatLng([state.B.lat, state.B.lon]);
+    routeLine.setLatLngs([[state.A.lat, state.A.lon], [state.B.lat, state.B.lon]]);
+
+    document.getElementById("inp-a").value = state.A.label;
+    document.getElementById("inp-b").value = state.B.label;
+    document.getElementById("sub-a").textContent = `${state.A.lat.toFixed(5)}, ${state.A.lon.toFixed(5)}`;
+    document.getElementById("sub-b").textContent = `${state.B.lat.toFixed(5)}, ${state.B.lon.toFixed(5)}`;
+
+    state.km = Math.max(0.5, Number(haversineKm(state.A, state.B).toFixed(1)));
     for (const [k, m] of [["lite",1.0],["standard",1.25],["comfort",1.6],["business",2.3]]) {
-      const raw = (4000 + km * 2200) * m;
+      const raw = (4000 + state.km * 2200) * m;
       const val = Math.max(Math.round(raw / 500) * 500, Math.round(8000 * m));
-      document.getElementById("p-" + k).textContent = fmt(val);
-      if (k === cls) price = val;
+      document.getElementById("p-" + k).textContent = fmtSom(val);
+      if (k === state.cls) state.price = val;
     }
-    document.getElementById("a-txt").textContent = `A: ${a[0].toFixed(4)}, ${a[1].toFixed(4)}`;
-    document.getElementById("b-txt").textContent = `B: ${b[0].toFixed(4)}, ${b[1].toFixed(4)}`;
-    document.getElementById("order-btn").textContent = `BUYURTMA BERISH • ${fmt(price)}`;
+    document.getElementById("order-btn").textContent = `BUYURTMA • ${state.km} km • ${fmtSom(state.price)}`;
   }
 
-  function locateMe() {
-    if (!navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition(pos => {
-      a = [pos.coords.latitude, pos.coords.longitude];
-      mA.setLatLng(a); line.setLatLngs([a, b]); map.setView(a, 15); recalc();
-    });
+  async function reverseGeocode(pointKey) {
+    const pt = state[pointKey];
+    try {
+      const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${pt.lat}&lon=${pt.lon}&accept-language=uz`;
+      const res = await fetch(url);
+      if (!res.ok) return;
+      const data = await res.json();
+      const shortName = data.display_name ? data.display_name.split(",").slice(0, 3).join(", ") : `${pt.lat.toFixed(4)}, ${pt.lon.toFixed(4)}`;
+      state[pointKey].label = shortName;
+      syncUI();
+    } catch (_) {}
   }
 
-  map.on("click", e => {
-    b = [e.latlng.lat, e.latlng.lng];
-    mB.setLatLng(b); line.setLatLngs([a, b]); recalc();
+  function setPoint(pointKey, lat, lon, label = null, doReverse = true) {
+    state[pointKey].lat = Number(lat);
+    state[pointKey].lon = Number(lon);
+    if (label) state[pointKey].label = label;
+    syncUI();
+    if (doReverse && !label) reverseGeocode(pointKey);
+  }
+
+  markerA.on("dragend", () => {
+    const p = markerA.getLatLng();
+    setPoint("A", p.lat, p.lng, null, true);
+  });
+  markerB.on("dragend", () => {
+    const p = markerB.getLatLng();
+    setPoint("B", p.lat, p.lng, null, true);
   });
 
+  map.on("click", e => {
+    setPoint(target, e.latlng.lat, e.latlng.lng, null, true);
+    document.getElementById("status-txt").textContent = `${target} nuqta xaritadan yangilandi`;
+  });
+
+  function useCenterForActive() {
+    const c = map.getCenter();
+    setPoint(target, c.lat, c.lng, null, true);
+    document.getElementById("status-txt").textContent = `${target} nuqta markazga ko‘chirildi`;
+  }
+
+  function focusMapOn(pointKey) {
+    setTarget(pointKey);
+    map.setView([state[pointKey].lat, state[pointKey].lon], 15);
+  }
+
+  function swapAB() {
+    const tmp = { ...state.A };
+    state.A = { ...state.B };
+    state.B = tmp;
+    syncUI();
+    routeLine.getBounds && map.fitBounds(routeLine.getBounds(), { padding: [50, 50] });
+  }
+
+  function applyPreset(label, lat, lon) {
+    setPoint(target, lat, lon, label, false);
+    map.setView([lat, lon], 14);
+    document.getElementById("results").style.display = "none";
+  }
+
+  function onSearchInput(pointKey, q) {
+    setTarget(pointKey);
+    clearTimeout(searchTimer);
+    const box = document.getElementById("results");
+    if (!q || q.trim().length < 3) { box.style.display = "none"; return; }
+    searchTimer = setTimeout(async () => {
+      try {
+        const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=uz&accept-language=uz&q=${encodeURIComponent(q.trim())}`;
+        const res = await fetch(url);
+        const items = await res.json();
+        if (!Array.isArray(items) || !items.length) { box.style.display = "none"; return; }
+        box.innerHTML = items.map(it =>
+          `<div class="res-item" onclick="pickSearch('${pointKey}', ${it.lat}, ${it.lon}, '${encodeURIComponent(it.display_name.split(',').slice(0,3).join(', '))}')">${it.display_name}</div>`
+        ).join("");
+        box.style.display = "block";
+      } catch (_) { box.style.display = "none"; }
+    }, 350);
+  }
+
+  function pickSearch(pointKey, lat, lon, encodedLabel) {
+    const label = decodeURIComponent(encodedLabel);
+    setPoint(pointKey, lat, lon, label, false);
+    map.setView([lat, lon], 15);
+    document.getElementById("results").style.display = "none";
+  }
+
+  function locateMe(setAsA = true) {
+    if (!navigator.geolocation) {
+      document.getElementById("status-txt").textContent = "GPS qo‘llab-quvvatlanmaydi";
+      return;
+    }
+    document.getElementById("status-txt").textContent = "GPS aniqlanmoqda...";
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        const lat = pos.coords.latitude, lon = pos.coords.longitude;
+        if (setAsA) setPoint("A", lat, lon, null, true);
+        map.setView([lat, lon], 15);
+        document.getElementById("status-txt").textContent = "GPS aniqlandi";
+      },
+      () => {
+        document.getElementById("status-txt").textContent = "GPS ruxsati berilmadi — xaritadan qo‘lda tanlang";
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  }
+
   function setCls(k, m, el) {
-    cls = k; mult = m;
+    state.cls = k; state.mult = m;
     document.querySelectorAll(".cls").forEach(x => x.classList.remove("active"));
-    el.classList.add("active"); recalc();
+    el.classList.add("active");
+    syncUI();
   }
 
   function setPay(p, el) {
-    pay = p;
+    state.pay = p;
     document.querySelectorAll(".pay").forEach(x => x.classList.remove("active"));
     el.classList.add("active");
   }
 
   function submitOrder() {
-    tg.sendData(JSON.stringify({
-      lat1: a[0], lon1: a[1], lat2: b[0], lon2: b[1],
-      km, price, tariff_class: cls, payment: pay,
+    if (Math.abs(state.A.lat - state.B.lat) < 0.0002 && Math.abs(state.A.lon - state.B.lon) < 0.0002) {
+      alert("A va B manzillar bir xil bo‘lmasligi kerak!");
+      return;
+    }
+    const payload = {
+      lat1: state.A.lat, lon1: state.A.lon, address_a: state.A.label,
+      lat2: state.B.lat, lon2: state.B.lon, address_b: state.B.label,
+      km: state.km, price: state.price, tariff_class: state.cls, payment: state.pay,
       note: document.getElementById("note").value.trim()
-    }));
+    };
+    if (tg && tg.sendData) {
+      tg.sendData(JSON.stringify(payload));
+    } else {
+      alert("Telegram Mini App ichida yuboriladi:\n" + JSON.stringify(payload, null, 2));
+    }
   }
 
-  locateMe();
-  recalc();
+  syncUI();
+  locateMe(true);
 </script>
 </body>
 </html>
