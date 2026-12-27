@@ -1,717 +1,419 @@
-<!DOCTYPE html>
-<html lang="uz">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Mustafio Taxio</title>
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <style>
-    :root {
-      --bg: #0B1320;
-      --panel: #FFFFFF;
-      --panel-2: #F8FAFC;
-      --ink: #0F172A;
-      --muted: #64748B;
-      --line: #E2E8F0;
-      --brand: #059669;
-      --brand-bright: #10B981;
-      --brand-tint: rgba(16, 185, 129, 0.12);
-      --shadow-lg: 0 18px 44px rgba(2, 6, 23, 0.22);
-      --shadow-sm: 0 6px 18px rgba(2, 6, 23, 0.14);
-    }
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      -webkit-tap-highlight-color: transparent;
-    }
-    html, body, #map {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: #CBD5E1;
-      color: var(--ink);
-    }
-
-    .hud-top {
-      position: fixed;
-      top: 14px;
-      left: 14px;
-      right: 14px;
-      z-index: 800;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      pointer-events: none;
-    }
-    .brand-pill {
-      pointer-events: auto;
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      padding: 10px 15px;
-      border-radius: 999px;
-      background: rgba(11, 19, 32, 0.88);
-      backdrop-filter: blur(12px);
-      color: #F8FAFC;
-      font-size: 13px;
-      font-weight: 700;
-      box-shadow: var(--shadow-sm);
-    }
-    .pulse-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--brand-bright);
-      box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.22);
-    }
-    .hud-actions {
-      pointer-events: auto;
-      display: flex;
-      gap: 7px;
-    }
-    .hud-btn {
-      height: 40px;
-      border-radius: 13px;
-      border: 1px solid rgba(255, 255, 255, 0.7);
-      background: rgba(255, 255, 255, 0.92);
-      backdrop-filter: blur(10px);
-      color: var(--ink);
-      font-weight: 800;
-      cursor: pointer;
-      box-shadow: var(--shadow-sm);
-      display: grid;
-      place-items: center;
-    }
-    .hud-btn:active { transform: scale(0.95); }
-    .hud-btn.lang { padding: 0 12px; font-size: 12px; }
-    .hud-btn.icon { width: 40px; font-size: 17px; }
-    .hud-btn.active { background: var(--bg); color: #FFFFFF; border-color: var(--bg); }
-
-    .route-pill {
-      position: fixed;
-      top: 66px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 760;
-      padding: 6px 14px;
-      border-radius: 999px;
-      background: rgba(11, 19, 32, 0.9);
-      color: #FFFFFF;
-      font-size: 12px;
-      font-weight: 700;
-      white-space: nowrap;
-      box-shadow: var(--shadow-sm);
-    }
-
-    .pin-anchor {
-      position: fixed;
-      left: 50%;
-      top: 44%;
-      transform: translate(-50%, -100%);
-      z-index: 700;
-      pointer-events: none;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-    }
-    .pin-card {
-      max-width: 260px;
-      padding: 8px 14px;
-      border-radius: 14px;
-      background: rgba(11, 19, 32, 0.92);
-      color: #FFFFFF;
-      font-size: 12.5px;
-      font-weight: 600;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      margin-bottom: 7px;
-      box-shadow: var(--shadow-sm);
-    }
-    .pin-ring {
-      width: 24px;
-      height: 24px;
-      border-radius: 50%;
-      background: var(--brand-bright);
-      border: 4px solid var(--bg);
-      box-shadow: 0 8px 20px rgba(16, 185, 129, 0.45);
-    }
-    .pin-ring.dest { background: var(--bg); border-color: var(--brand-bright); }
-    .pin-tail { width: 3px; height: 11px; background: var(--bg); border-radius: 2px; margin-top: -1px; }
-
-    .gps-fab {
-      position: fixed;
-      right: 14px;
-      bottom: 256px;
-      z-index: 820;
-      width: 50px;
-      height: 50px;
-      border-radius: 50%;
-      border: 1px solid rgba(255, 255, 255, 0.9);
-      background: var(--panel);
-      color: var(--ink);
-      font-size: 21px;
-      display: grid;
-      place-items: center;
-      cursor: pointer;
-      box-shadow: var(--shadow-lg);
-    }
-    .gps-fab:active { transform: scale(0.92); }
-    .gps-fab.busy { color: var(--brand-bright); animation: ring 1.1s infinite; }
-    @keyframes ring {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45); }
-      50% { box-shadow: 0 0 0 11px rgba(16, 185, 129, 0); }
-    }
-
-    .sheet {
-      position: fixed;
-      left: 10px;
-      right: 10px;
-      bottom: 10px;
-      z-index: 800;
-      background: rgba(255, 255, 255, 0.98);
-      border: 1px solid var(--line);
-      border-radius: 26px;
-      padding: 14px 14px 16px;
-      box-shadow: var(--shadow-lg);
-    }
-    .grabber { width: 40px; height: 4px; border-radius: 999px; background: #CBD5E1; margin: 0 auto 12px; }
-
-    .field-box {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 13px 14px;
-      border-radius: 18px;
-      background: var(--panel-2);
-      border: 1px solid var(--line);
-      margin-bottom: 10px;
-    }
-    .field-badge {
-      width: 36px;
-      height: 36px;
-      border-radius: 12px;
-      background: var(--brand-tint);
-      color: var(--brand);
-      display: grid;
-      place-items: center;
-      font-weight: 800;
-      font-size: 14px;
-      flex: 0 0 auto;
-    }
-    .field-badge.dest { background: #E2E8F0; color: var(--ink); }
-    .field-meta { flex: 1; min-width: 0; }
-    .field-sub { font-size: 11px; font-weight: 600; color: var(--muted); margin-bottom: 2px; }
-    .field-main { font-size: 14.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-    .quick-row {
-      display: flex;
-      gap: 7px;
-      overflow-x: auto;
-      padding-bottom: 4px;
-      margin-bottom: 11px;
-      scrollbar-width: none;
-    }
-    .quick-row::-webkit-scrollbar { display: none; }
-    .quick-chip {
-      flex: 0 0 auto;
-      padding: 7px 13px;
-      border-radius: 999px;
-      border: 1px solid var(--line);
-      background: var(--panel);
-      color: var(--ink);
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .actions { display: flex; gap: 8px; }
-    .btn {
-      width: 100%;
-      border: none;
-      border-radius: 16px;
-      padding: 15px;
-      font-size: 15px;
-      font-weight: 800;
-      cursor: pointer;
-    }
-    .btn-go {
-      background: linear-gradient(135deg, var(--brand-bright), var(--brand));
-      color: #FFFFFF;
-      box-shadow: 0 10px 24px rgba(5, 150, 105, 0.28);
-    }
-    .btn-back { width: 54px; flex: 0 0 auto; background: var(--panel-2); border: 1px solid var(--line); color: var(--ink); font-size: 18px; }
-
-    .legs {
-      background: var(--panel-2);
-      border: 1px solid var(--line);
-      border-radius: 18px;
-      padding: 4px 12px;
-      margin-bottom: 10px;
-    }
-    .leg { display: flex; align-items: center; gap: 10px; padding: 11px 2px; cursor: pointer; }
-    .leg + .leg { border-top: 1px solid var(--line); }
-    .leg-dot { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto; }
-    .leg-dot.from { background: var(--brand-bright); box-shadow: 0 0 0 4px var(--brand-tint); }
-    .leg-dot.to { background: var(--bg); box-shadow: 0 0 0 4px #E2E8F0; }
-    .leg-txt { flex: 1; min-width: 0; }
-    .leg-lbl { font-size: 10.5px; color: var(--muted); font-weight: 600; }
-    .leg-val { font-size: 13.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .mini-btn {
-      border: 1px solid var(--line);
-      background: var(--panel);
-      color: var(--ink);
-      border-radius: 10px;
-      padding: 6px 10px;
-      font-size: 11.5px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .link-edit { font-size: 12px; font-weight: 700; color: var(--brand); }
-
-    .classes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
-    .cls {
-      border: 1.5px solid var(--line);
-      background: var(--panel);
-      border-radius: 14px;
-      padding: 9px 4px;
-      text-align: center;
-      cursor: pointer;
-    }
-    .cls.active { border-color: var(--brand-bright); background: var(--brand-tint); }
-    .cls strong { display: block; font-size: 12px; }
-    .cls .dur { display: block; font-size: 10px; color: var(--brand); font-weight: 700; margin-top: 2px; }
-    .cls small { display: block; font-size: 10.5px; color: var(--muted); margin-top: 2px; font-weight: 600; }
-
-    .opts { display: flex; gap: 8px; margin-bottom: 10px; }
-    .opts select, .opts input {
-      border: 1px solid var(--line);
-      background: var(--panel-2);
-      border-radius: 13px;
-      padding: 11px 12px;
-      font-size: 13px;
-      color: var(--ink);
-      outline: none;
-    }
-    .opts select { font-weight: 700; }
-    .opts input { flex: 1; }
-
-    .status-note { font-size: 11px; color: var(--muted); text-align: center; margin-top: 8px; }
-    .hidden { display: none !important; }
-  </style>
-</head>
-<body>
-  <div id="map"></div>
-  <div class="route-pill hidden" id="route-pill"></div>
-
-  <header class="hud-top">
-    <div class="brand-pill"><span class="pulse-dot"></span><span id="hud-title">Qayerdan olib ketamiz?</span></div>
-    <div class="hud-actions">
-      <button class="hud-btn lang" id="btn-lang">UZ</button>
-      <button class="hud-btn icon" id="btn-sat" title="Sputnik">🛰</button>
-    </div>
-  </header>
-
-  <div class="pin-anchor" id="pin-anchor">
-    <div class="pin-card" id="pin-card">Joylashuv aniqlanmoqda...</div>
-    <div class="pin-ring" id="pin-ring"></div>
-    <div class="pin-tail"></div>
-  </div>
-
-  <button class="gps-fab" id="btn-gps" title="Mening joylashuvim">◎</button>
-
-  <section class="sheet" id="sheet-pick">
-    <div class="grabber"></div>
-    <div class="field-box">
-      <div class="field-badge" id="field-badge">1</div>
-      <div class="field-meta">
-        <div class="field-sub" id="field-sub">Qayerdan olib ketamiz?</div>
-        <div class="field-main" id="field-main">Joylashuv aniqlanmoqda...</div>
-      </div>
-    </div>
-    <div class="quick-row" id="quick-row"></div>
-    <div class="actions">
-      <button class="btn btn-back hidden" id="btn-back">←</button>
-      <button class="btn btn-go" id="btn-next">Davom etish</button>
-    </div>
-  </section>
-
-  <section class="sheet hidden" id="sheet-order">
-    <div class="grabber"></div>
-    <div class="legs">
-      <div class="leg" id="leg-from">
-        <span class="leg-dot from"></span>
-        <div class="leg-txt">
-          <div class="leg-lbl" id="lbl-from">Qayerdan olib ketamiz?</div>
-          <div class="leg-val" id="val-from"></div>
-        </div>
-        <button class="mini-btn" id="btn-entry" type="button">Kirish</button>
-        <span class="link-edit" id="edit-from">O‘zgartirish</span>
-      </div>
-      <div class="leg" id="leg-to">
-        <span class="leg-dot to"></span>
-        <div class="leg-txt">
-          <div class="leg-lbl" id="lbl-to">Qayerga boramiz?</div>
-          <div class="leg-val" id="val-to"></div>
-        </div>
-        <span class="link-edit" id="edit-to">O‘zgartirish</span>
-      </div>
-    </div>
-
-    <div class="classes">
-      <button class="cls active" data-k="lite" data-m="1.0"><strong id="c-lite">Lite</strong><span class="dur" id="d-lite">—</span><small id="p-lite">—</small></button>
-      <button class="cls" data-k="standard" data-m="1.25"><strong id="c-standard">Standart</strong><span class="dur" id="d-standard">—</span><small id="p-standard">—</small></button>
-      <button class="cls" data-k="comfort" data-m="1.6"><strong id="c-comfort">Komfort</strong><span class="dur" id="d-comfort">—</span><small id="p-comfort">—</small></button>
-      <button class="cls" data-k="business" data-m="2.3"><strong id="c-business">Biznes</strong><span class="dur" id="d-business">—</span><small id="p-business">—</small></button>
-    </div>
-
-    <div class="opts">
-      <select id="pay">
-        <option value="naqd" id="opt-cash">Naqd</option>
-        <option value="karta" id="opt-card">Karta</option>
-        <option value="click" id="opt-click">Click</option>
-      </select>
-      <input id="note" maxlength="120" placeholder="Darvoza, ko‘cha yoki izoh..." />
-    </div>
-
-    <button class="btn btn-go" id="btn-order">Buyurtma berish</button>
-    <div class="status-note" id="status-note"></div>
-  </section>
-
+<!doctype html>
+<html lang="uz"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Energiya Test</title>
+<meta name="claude:search" content="Sessiyaga tayyorlanish uchun test ilovasi: energetika va shaharlar bo‘yicha savollar. Biletlar, imtihon rejimi, xatolar va saqlangan savollar bor. Haydovchilik testi ilovalariga o‘xshaydi.">
+<style>
+:root{--bg:#eef2f8;--card:#fff;--ink:#14213d;--mut:#5b6680;--pri:#1d4ed8;--sun:#fbbf24;--ok:#15803d;--no:#b91c1c;--line:#d5dcea;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0d1424;--card:#18223a;--ink:#eef2ff;--mut:#a5b0cc;--pri:#3b6ef0;--ok:#22a352;--no:#e0524f;--line:#2c3a5c;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0d1424;--card:#18223a;--ink:#eef2ff;--mut:#a5b0cc;--pri:#3b6ef0;--ok:#22a352;--no:#e0524f;--line:#2c3a5c;color-scheme:dark}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:inherit}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:16px}h1{font-size:26px;margin:6px 0 2px}p{color:var(--mut);margin:4px 0 14px}
+button{font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:14px;padding:13px;width:100%;text-align:left;cursor:pointer;margin-bottom:9px}
+button.big{background:var(--pri);border-color:var(--pri);color:#fff;font-weight:700;border-bottom:5px solid var(--sun)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.grid button{margin:0;min-height:82px;font-weight:600}
+.top{display:flex;gap:8px;align-items:center;justify-content:space-between}.top button{width:auto;padding:7px 12px;margin:0}
+.dots{display:flex;flex-wrap:wrap;gap:5px;margin:12px 0}.dots i{width:14px;height:6px;border-radius:3px;background:var(--line)}
+.dots .g{background:var(--ok)}.dots .r{background:var(--no)}.dots .c{background:var(--sun)}
+.q{background:var(--card);border-radius:14px;padding:15px;margin-bottom:12px;font-weight:600}
+button.g{border-color:var(--ok);background:var(--ok);color:#fff}button.r{border-color:var(--no);background:var(--no);color:#fff}button.s{border-color:var(--pri)}
+.w{font-size:14px;color:var(--mut)}
+.bil{grid-template-columns:repeat(4,1fr)}.grid.bil button{min-height:60px;text-align:center;padding:6px}
+</style></head><body><main id="app"></main>
 <script>
-(() => {
-  const tg = window.Telegram?.WebApp;
-  if (tg) { tg.ready(); tg.expand(); }
-
-  const $ = id => document.getElementById(id);
-
-  const COPY = {
-    uz: {
-      code: "UZ", s1: "Qayerdan olib ketamiz?", s2: "Qayerga boramiz?", s3: "Safarni tasdiqlang",
-      locating: "Joylashuv aniqlanmoqda...", fallback: "Joriy hudud", gpsOff: "GPS ruxsatini yoqing",
-      next1: "Davom etish", next2: "Manzilni tasdiqlash", edit: "O‘zgartirish", entry: "Kirish",
-      order: "Buyurtma berish", km: "km", min: "min", som: "so‘m",
-      roadLive: "Yo‘l bo‘ylab marshrut", roadApprox: "Taxminiy masofa",
-      note: "Darvoza, ko‘cha yoki izoh...", cash: "Naqd", card: "Karta", click: "Click",
-      cls: { lite: "Lite", standard: "Standart", comfort: "Komfort", business: "Biznes" },
-      sent: "Buyurtma yuborildi. Agar oyna yopilmasa, bot chatiga qayting.",
-      needKb: "Buyurtmani botga yuborish uchun /start klaviatura tugmasidan oching.",
-      presets: [
-        ["Mehnatobod", 41.1485, 72.0760],
-        ["Uchqo‘rg‘on", 41.1167, 72.0833],
-        ["Qayqi", 41.0632, 72.0262],
-        ["Namangan", 41.0011, 71.6683],
-        ["Toshkent", 41.2995, 69.2401]
-      ]
-    },
-    ru: {
-      code: "RU", s1: "Откуда забрать?", s2: "Куда поедем?", s3: "Подтвердите поездку",
-      locating: "Определяем местоположение...", fallback: "Текущий район", gpsOff: "Включите GPS",
-      next1: "Продолжить", next2: "Подтвердить адрес", edit: "Изменить", entry: "Вход",
-      order: "Заказать такси", km: "км", min: "мин", som: "сум",
-      roadLive: "Маршрут по дорогам", roadApprox: "Примерная дистанция",
-      note: "Подъезд, ворота или комментарий...", cash: "Наличные", card: "Карта", click: "Click",
-      cls: { lite: "Лайт", standard: "Стандарт", comfort: "Комфорт", business: "Бизнес" },
-      sent: "Заказ отправлен. Вернитесь в чат бота, если окно не закрылось.",
-      needKb: "Откройте мини-приложение через кнопку /start для отправки заказа.",
-      presets: [
-        ["Мехнатабад", 41.1485, 72.0760],
-        ["Учкурган", 41.1167, 72.0833],
-        ["Кайки", 41.0632, 72.0262],
-        ["Наманган", 41.0011, 71.6683],
-        ["Ташкент", 41.2995, 69.2401]
-      ]
-    },
-    en: {
-      code: "EN", s1: "Pickup location", s2: "Where to?", s3: "Confirm ride",
-      locating: "Detecting location...", fallback: "Current area", gpsOff: "Enable GPS",
-      next1: "Continue", next2: "Confirm destination", edit: "Edit", entry: "Entrance",
-      order: "Book ride", km: "km", min: "min", som: "UZS",
-      roadLive: "Road route", roadApprox: "Estimated distance",
-      note: "Gate, street or note...", cash: "Cash", card: "Card", click: "Click",
-      cls: { lite: "Lite", standard: "Standard", comfort: "Comfort", business: "Business" },
-      sent: "Order sent. Return to the bot chat if this window remains open.",
-      needKb: "Open from the /start keyboard button to send orders to the bot.",
-      presets: [
-        ["Mehnatobod", 41.1485, 72.0760],
-        ["Uchqorgon", 41.1167, 72.0833],
-        ["Qayqi", 41.0632, 72.0262],
-        ["Namangan", 41.0011, 71.6683],
-        ["Tashkent", 41.2995, 69.2401]
-      ]
-    }
-  };
-
-  let lang = "uz";
-  const t = () => COPY[lang];
-  const fmt = n => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " " + t().som;
-
-  const map = L.map("map", { zoomControl: false, attributionControl: false }).setView([41.0632, 72.0262], 15);
-  const osm = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 });
-  const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
-    maxNativeZoom: 17, maxZoom: 19
-  });
-  osm.addTo(map);
-  let isSat = false;
-
-  const routeLine = L.polyline([], { color: "#0B1320", weight: 5, opacity: 0.94 }).addTo(map);
-  const fromDot = L.circleMarker([41.0632, 72.0262], { radius: 8, color: "#0B1320", weight: 3, fillColor: "#10B981", fillOpacity: 1 });
-  const toDot = L.circleMarker([41.1485, 72.0760], { radius: 8, color: "#10B981", weight: 3, fillColor: "#0B1320", fillOpacity: 1 });
-
-  let step = 1;
-  let geoSeq = 0;
-  let gpsInitialized = false;
-  let roadMode = "approx";
-
-  const trip = {
-    from: { lat: 41.0632, lon: 72.0262, name: "Qayqi" },
-    to: { lat: 41.1485, lon: 72.0760, name: "Mehnatobod" },
-    cls: "lite", mult: 1.0, km: 1.5, min: 6, price: 8000
-  };
-
-  const straightKm = (a, b) => {
-    const r = d => d * Math.PI / 180;
-    const h = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lon - a.lon) / 2) ** 2;
-    return Math.max(0.5, Number((12742 * Math.asin(Math.sqrt(h)) * 1.3).toFixed(1)));
-  };
-
-  const resolveName = async (lat, lon) => {
-    try {
-      const r = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=${lang}`);
-      if (r.ok) {
-        const d = await r.json();
-        const parts = [d.locality || d.city, d.principalSubdivision].filter(Boolean);
-        if (parts.length) return [...new Set(parts)].slice(0, 2).join(", ");
-      }
-    } catch {}
-    try {
-      const r2 = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&accept-language=${lang}`);
-      if (r2.ok) {
-        const j = await r2.json();
-        if (j.display_name) return j.display_name.split(",").slice(0, 2).map(s => s.trim()).join(", ");
-      }
-    } catch {}
-    return t().fallback;
-  };
-
-  const applyTariffs = (km, minutes, mode) => {
-    trip.km = Math.max(0.5, Number(km.toFixed(1)));
-    trip.min = Math.max(2, Math.round(minutes));
-    roadMode = mode;
-    const tag = mode === "live" ? t().roadLive : t().roadApprox;
-    $("route-pill").textContent = `${tag} • ${trip.min} ${t().min} • ${trip.km} ${t().km}`;
-
-    document.querySelectorAll(".cls").forEach(btn => {
-      const m = Number(btn.dataset.m);
-      const k = btn.dataset.k;
-      const sum = Math.max(Math.round(((4000 + trip.km * 2200) * m) / 500) * 500, Math.round(8000 * m));
-      $(`d-${k}`).textContent = `${trip.min} ${t().min}`;
-      $(`p-${k}`).textContent = fmt(sum);
-      if (k === trip.cls) trip.price = sum;
-    });
-    $("btn-order").textContent = `${t().order} • ${trip.min} ${t().min} • ${fmt(trip.price)}`;
-  };
-
-  const fetchRoadRoute = async (attempt = 0) => {
-    const fKm = straightKm(trip.from, trip.to);
-    routeLine.setStyle({ dashArray: "7,7", opacity: 0.7 }).setLatLngs([[trip.from.lat, trip.from.lon], [trip.to.lat, trip.to.lon]]);
-    applyTariffs(fKm, fKm * 2.5, "approx");
-
-    try {
-      const url = `https://router.project-osrm.org/route/v1/driving/${trip.from.lon},${trip.from.lat};${trip.to.lon},${trip.to.lat}?overview=full&geometries=geojson`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error("osrm");
-      const json = await res.json();
-      const rt = json.routes?.[0];
-      if (!rt) throw new Error("empty");
-      const coords = rt.geometry.coordinates.map(([lon, lat]) => [lat, lon]);
-      routeLine.setStyle({ dashArray: null, opacity: 0.95 }).setLatLngs(coords);
-      applyTariffs(rt.distance / 1000, rt.duration / 60, "live");
-    } catch {
-      if (attempt < 1) setTimeout(() => fetchRoadRoute(attempt + 1), 1200);
-    }
-  };
-
-  const renderPresets = () => {
-    const wrap = $("quick-row");
-    wrap.innerHTML = "";
-    t().presets.forEach(([name, lat, lon]) => {
-      const b = document.createElement("button");
-      b.className = "quick-chip";
-      b.textContent = name;
-      b.onclick = () => {
-        const key = step === 1 ? "from" : "to";
-        trip[key] = { lat, lon, name };
-        $("field-main").textContent = name;
-        $("pin-card").textContent = name;
-        map.setView([lat, lon], 16);
-      };
-      wrap.appendChild(b);
-    });
-  };
-
-  const applyLang = () => {
-    const tr = t();
-    $("btn-lang").textContent = tr.code;
-    $("lbl-from").textContent = tr.s1;
-    $("lbl-to").textContent = tr.s2;
-    $("edit-from").textContent = tr.edit;
-    $("edit-to").textContent = tr.edit;
-    $("btn-entry").textContent = tr.entry;
-    $("note").placeholder = tr.note;
-    $("opt-cash").textContent = tr.cash;
-    $("opt-card").textContent = tr.card;
-    $("opt-click").textContent = tr.click;
-    Object.entries(tr.cls).forEach(([k, v]) => $(`c-${k}`).textContent = v);
-    renderPresets();
-    goStep(step, false);
-  };
-
-  const goStep = (s, moveMap = true) => {
-    step = s;
-    const tr = t();
-    const isOrder = s === 3;
-    $("sheet-pick").classList.toggle("hidden", isOrder);
-    $("sheet-order").classList.toggle("hidden", !isOrder);
-    $("pin-anchor").classList.toggle("hidden", isOrder);
-    $("route-pill").classList.toggle("hidden", !isOrder);
-    $("btn-gps").classList.toggle("hidden", isOrder);
-    $("btn-back").classList.toggle("hidden", s !== 2);
-    $("pin-ring").classList.toggle("dest", s === 2);
-    $("field-badge").classList.toggle("dest", s === 2);
-
-    if (s === 1) {
-      $("hud-title").textContent = tr.s1;
-      $("field-sub").textContent = tr.s1;
-      $("field-badge").textContent = "1";
-      $("btn-next").textContent = tr.next1;
-      $("field-main").textContent = trip.from.name;
-      $("pin-card").textContent = trip.from.name;
-      if (map.hasLayer(fromDot)) map.removeLayer(fromDot);
-      if (map.hasLayer(toDot)) map.removeLayer(toDot);
-      routeLine.setLatLngs([]);
-      if (moveMap) map.setView([trip.from.lat, trip.from.lon], 16);
-    } else if (s === 2) {
-      $("hud-title").textContent = tr.s2;
-      $("field-sub").textContent = tr.s2;
-      $("field-badge").textContent = "2";
-      $("btn-next").textContent = tr.next2;
-      $("field-main").textContent = trip.to.name;
-      $("pin-card").textContent = trip.to.name;
-      fromDot.setLatLng([trip.from.lat, trip.from.lon]).addTo(map);
-      if (map.hasLayer(toDot)) map.removeLayer(toDot);
-      routeLine.setLatLngs([]);
-      if (moveMap) map.setView([trip.to.lat, trip.to.lon], 16);
-    } else {
-      $("hud-title").textContent = tr.s3;
-      $("val-from").textContent = trip.from.name;
-      $("val-to").textContent = trip.to.name;
-      fromDot.setLatLng([trip.from.lat, trip.from.lon]).addTo(map);
-      toDot.setLatLng([trip.to.lat, trip.to.lon]).addTo(map);
-      const bounds = L.latLngBounds([[trip.from.lat, trip.from.lon], [trip.to.lat, trip.to.lon]]);
-      if (moveMap) map.fitBounds(bounds, { padding: [86, 86] });
-      fetchRoadRoute();
-    }
-  };
-
-  map.on("moveend", async () => {
-    if (step === 3) return;
-    const seq = ++geoSeq;
-    const c = map.getCenter();
-    $("pin-card").textContent = t().locating;
-    const addr = await resolveName(c.lat, c.lng);
-    if (seq !== geoSeq) return;
-    $("pin-card").textContent = addr;
-    $("field-main").textContent = addr;
-    trip[step === 1 ? "from" : "to"] = { lat: c.lat, lon: c.lng, name: addr };
-  });
-
-  $("btn-next").onclick = () => goStep(step === 1 ? 2 : 3);
-  $("btn-back").onclick = () => goStep(1);
-  $("leg-from").onclick = () => goStep(1);
-  $("leg-to").onclick = () => goStep(2);
-  $("btn-entry").onclick = e => { e.stopPropagation(); $("note").focus(); };
-
-  $("btn-lang").onclick = () => {
-    lang = lang === "uz" ? "ru" : lang === "ru" ? "en" : "uz";
-    applyLang();
-  };
-
-  $("btn-sat").onclick = () => {
-    if (isSat) { map.removeLayer(sat); osm.addTo(map); }
-    else { map.removeLayer(osm); sat.addTo(map); }
-    isSat = !isSat;
-    $("btn-sat").classList.toggle("active", isSat);
-  };
-
-  const syncLiveGPS = (forceCenter = true) => {
-    const fab = $("btn-gps");
-    if (!navigator.geolocation) return;
-    fab.classList.add("busy");
-    navigator.geolocation.getCurrentPosition(
-      async pos => {
-        const { latitude, longitude } = pos.coords;
-        const key = step === 2 ? "to" : "from";
-        const addr = await resolveName(latitude, longitude);
-        trip[key] = { lat: latitude, lon: longitude, name: addr };
-        if (!gpsInitialized && step === 1) {
-          trip.to = { lat: latitude + 0.012, lon: longitude + 0.014, name: t().presets[0][0] };
-          gpsInitialized = true;
-        }
-        if (forceCenter && step !== 3) map.setView([latitude, longitude], 17);
-        if (step !== 3) {
-          $("field-main").textContent = addr;
-          $("pin-card").textContent = addr;
-        }
-        fab.classList.remove("busy");
-      },
-      () => {
-        fab.classList.remove("busy");
-        $("pin-card").textContent = t().gpsOff;
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
-    );
-  };
-
-  $("btn-gps").onclick = () => syncLiveGPS(true);
-
-  document.querySelectorAll(".cls").forEach(btn => {
-    btn.onclick = () => {
-      document.querySelectorAll(".cls").forEach(x => x.classList.remove("active"));
-      btn.classList.add("active");
-      trip.cls = btn.dataset.k;
-      trip.mult = Number(btn.dataset.m);
-      applyTariffs(trip.km, trip.min, roadMode);
-    };
-  });
-
-  $("btn-order").onclick = () => {
-    const payload = {
-      lat1: trip.from.lat, lon1: trip.from.lon, address_a: trip.from.name,
-      lat2: trip.to.lat, lon2: trip.to.lon, address_b: trip.to.name,
-      km: trip.km, minutes: trip.min, price: trip.price,
-      tariff_class: trip.cls, payment: $("pay").value,
-      note: $("note").value.trim(), route_mode: roadMode, lang
-    };
-    const raw = JSON.stringify(payload);
-    if (tg && tg.initDataUnsafe?.user && typeof tg.sendData === "function") {
-      tg.sendData(raw);
-      $("status-note").textContent = t().sent;
-    } else {
-      $("status-note").textContent = t().needKb;
-      alert(JSON.stringify(payload, null, 2));
-    }
-  };
-
-  renderPresets();
-  goStep(1, true);
-  setTimeout(() => syncLiveGPS(true), 300);
-})();
-</script>
-</body>
-</html>
+// [savol, [variantlar], to'g'ri indeks, shubhali]
+const T=(a)=>a.split('|');
+const Q=[
+["Rivojlangan mamlakatlarda shaharlar umumiy elektr iste’molining qancha qismini tashkil etadi?",T("Taxminan 38% ga yaqini|Taxminan 48% ga yaqini|Taxminan 58% ga yaqini|Taxminan 68% ga yaqini"),1],
+["Shaharlar global darajada umumiy energiya talabining qancha qismini tashkil etadi?",T("Taxminan 60–65 foizini|Taxminan 70–75 foizini|Taxminan 80–85 foizini|Taxminan 50–55 foizini"),1],
+["Shaharlarda issiqxona gazlari chiqindilarining global ulushi qanchani tashkil etadi?",T("Taxminan 60 foizini|Taxminan 70 foizini|Taxminan 80 foizini|Taxminan 90 foizini"),1],
+["O‘zbekistonda uzatish tarmoqlarining qancha qismi uzoq muddat ishlagan (eskirgan) hisoblanadi?",T("~62%|~66%|~74%|~80%"),1],
+["O‘zbekistonda taqsimlash tarmoqlarining uzoq muddat ishlagan qismi qancha foizni tashkil etadi?",T("~62%|~66%|~74%|~50%"),0],
+["O‘zbekistonda podstansiyalarning uzoq muddat ishlagan qismi qancha foizni tashkil etadi?",T("~62%|~66%|~74%|~85%"),2],
+["O‘zbekistonda elektr tarmoqlaridagi umumiy yo‘qotishlar qancha foiz atrofida bo‘ladi?",T("10% atrofida|14% atrofida|18% atrofida|22% atrofida"),2],
+["O‘zbekistonda taqsimlash tarmoqlaridagi yo‘qotishlar qancha foizgacha yetishi mumkin?",T("10% gacha|14% gacha|18% gacha|20% gacha"),1],
+["Toshkent shahridagi 9 749 km tarmoqning avariya holatidagi qismi qanchani tashkil etadi?",T("2 540 km dan ortig‘i (26%)|3 540 km dan ortig‘i (36%)|1 540 km dan ortig‘i (16%)|4 540 km dan ortig‘i (46%)"),0],
+["O‘zbekistonda elektr energiyasining asosiy qismi qaysi manbaga tayanadi?",T("Ko‘mirga (80% dan ortiq)|Gidroenergiyaga (80% dan ortiq)|Tabiiy gazga (80% dan ortiq)|Atom energiyasiga (80% dan ortiq)"),2],
+["2030-yilga qadar 20 GVt QTEM integratsiyasi uchun kamida qancha zaxira quvvat kerakligi ta’kidlanadi?",T("5 GVt|10 GVt|15 GVt|20 GVt"),1],
+["Urbanizatsiyaning energiya iste’moliga ta’sir etuvchi asosiy omillardan biri bo‘lgan «Aholi sonining ortishi» qanday natijaga olib keladi?",T("Transport energiya sarfini kamaytiradi|Uy-joy va kommunal energiya talabini oshiradi|Sanoat energiya iste’molini pasaytiradi|Ma’lumot markazlari talabini yo‘q qiladi"),1],
+["Urbanizatsiyaning energiya iste’moliga ta’sir etuvchi omillar jadvalida «Axborot texnologiyalari» qanday ta’sir ko‘rsatadi?",T("Data markazlar va aloqa tizimlari energiya talab qiladi|Data markazlar energiya sarfini nolga tushiradi|Aloqa tizimlari faqat quyosh energiyasidan ishlaydi|Axborot texnologiyalari energiya iste’moliga ta’sir qilmaydi"),0],
+["IEA Global Energy Review ma’lumotlariga ko‘ra, 2024-yilda binolar sektori elektr talabi o‘sishining qancha qismini tashkil etdi?",T("Deyarli 40 foizini|Deyarli 50 foizini|Deyarli 60 foizini|Deyarli 70 foizini"),2],
+["Global yakuniy energiya iste’molida binolar (turar-joy va tijorat/xizmat) qancha ulushga ega?",T("Taxminan 20 foizi atrofida|Taxminan 30 foizi atrofida|Taxminan 40 foizi atrofida|Taxminan 50 foizi atrofida"),1],
+["Turar-joy binolari binolar ichidagi talabning qancha qismini tashkil etadi?",T("Taxminan 50 foizini|Taxminan 60 foizini|Taxminan 70 foizini|Taxminan 80 foizini"),2],
+["Binolar energiya iste’molining qancha qismini issiqlik (isitish, sovutish, suv isitish) egallaydi?",T("50 foizdan ortiq|60 foizdan ortiq|70 foizdan ortiq|80 foizdan ortiq"),2],
+["2026-yil 1-yanvar holatiga ko‘ra, O‘zbekistonda shaharlarda yashaydigan aholi soni va ulushi qancha?",T("18,77 mln kishi yoki 49,1%|19,47 mln kishi yoki 50,9%|20,15 mln kishi yoki 52,5%|17,80 mln kishi yoki 48,0%"),1],
+["2026-yil 1-yanvar holatiga ko‘ra, O‘zbekistonda qishloq joylarda yashaydigan aholi soni va ulushi qancha?",T("18,77 mln kishi yoki 49,1%|19,47 mln kishi yoki 50,9%|16,50 mln kishi yoki 45,0%|20,00 mln kishi yoki 51,0%"),0],
+["International Energy Agency ma’lumotlariga ko‘ra, O‘zbekistonda yakuniy energiya iste’molida eng yirik iste’molchi qaysi sektor?",T("Sanoat sektori|Transport sektori|Turar-joy sektori|Xizmatlar sektori"),2],
+["O‘zbekistonda turar-joy sektorining yakuniy energiya iste’molidagi ulushi qancha?",T("Qariyb 20%|Qariyb 30%|Qariyb 40%|Qariyb 50%"),2],
+["O‘zbekistonda sanoat, transport va xizmatlar sektorlarining har birining energiya iste’molidagi ulushi qancha atrofida?",T("10%|20%|30%|40%"),1],
+["O‘zbekistonda elektr energiyasi ishlab chiqarish 2010-yildagi qancha mlrd kWh dan 2024-yilda qancha mlrd kWh gacha oshgan?",T("41,98 → 72,74|51,98 → 82,74|61,98 → 92,74|31,98 → 62,74"),1],
+["Har yili sayyoramizga qancha quyosh energiyasi tushadi?",T("17,3 PVt|173 PVt|1730 PVt|1,73 PVt"),1],
+["Sayyoramizga tushadigan yillik quyosh energiyasi global energiya ehtiyojidan necha baravar ko‘p?",T("100|1 000|10 000|100 000"),2],
+["IRENA: shamol energiyasining global quvvati 1997-yildagi 7,5 GVt dan 2018-yilga kelib qanchagacha oshgan?",T("264 GVt|364 GVt|464 GVt|564 GVt"),3],
+["Dekarbonizatsiya atamasi qaysi tilga mansub so‘zdan olingan va qanday ma’noni anglatadi?",T("Lotincha «decarbonis»: uglerodni qo‘shish|Inglizcha «decarbonization»: ugleroddan xoli qilish|Ruscha «декарбонизация»: uglerodni saqlash|Arabcha «karbon»: uglerodni yoqish"),1],
+["Dekarbonizatsiyaning asosiy yo‘nalishlaridan biri bo‘lmagan qatorni aniqlang.",T("Qazilma yoqilg‘idan bosqichma-bosqich voz kechish|Qayta tiklanuvchi energiya ulushini oshirish|Qazilma yoqilg‘i qazib olishni ikki baravar oshirish|Energiya samaradorligini kuchaytirish"),2],
+["Dekarbonizatsiyaning ustuvor yo‘nalishlari jadvalida «O‘rmon ekish» yo‘nalishining asosiy natijasi nima?",T("CO₂ yutilishi ortadi|Atmosfera ifloslanishi kamayadi|Elektr va gaz sarfi kamayadi|Emissiyasiz energiya ishlab chiqarish"),0],
+["Dekarbonizatsiyaning ustuvor yo‘nalishlari jadvalida «Elektromobillar» yo‘nalishining asosiy natijasi nima?",T("CO₂ yutilishi ortadi|Atmosfera ifloslanishi kamayadi|Elektr va gaz sarfi kamayadi|Emissiyasiz energiya ishlab chiqarish"),1],
+["Iqlim siyosatining asosiy vazifalaridan biri bo‘lmagan qatorni ko‘rsating.",T("Issiqxona gazlari chiqindilarini kamaytirish|Milliy iqtisodiyotni yashillashtirish|Qazilma yoqilg‘i iste’molini rag‘batlantirish|Energiya manbalarini diversifikatsiya qilish"),2],
+["1992-yilda qabul qilingan asosiy xalqaro kelishuv qaysi?",T("Kyoto Protocol|Paris Agreement|United Nations Iqlim konvensiyasi|COP26 Net Zero strategiyasi"),2],
+["1997-yilda qabul qilingan, emissiyani kamaytirish majburiyatlarini belgilagan hujjat qaysi?",T("United Nations Iqlim konvensiyasi|Kyoto Protocol|Paris Agreement|COP28"),1],
+["2015-yilda qabul qilingan, harorat o‘sishini cheklashga qaratilgan hujjat qaysi?",T("Kyoto Protocol|Paris Agreement|COP26|United Nations Iqlim konvensiyasi"),1],
+["2021-yilda «Net Zero strategiyalari» markaziy mavzu bo‘lgan sammit qaysi?",T("COP26|COP28|Kyoto Protocol|Paris Agreement"),0],
+["2023-yilda «Energiya transformatsiyasi» muhokama qilingan sammit qaysi?",T("COP26|COP28|Kyoto Protocol|Paris Agreement"),1],
+["O‘zbekiston uchun ustuvor yo‘nalishlar jadvalida «Quyosh elektr stansiyalari» yo‘nalishining kutilayotgan samarasi nima?",T("Energiya diversifikatsiyasi|Havo sifati yaxshilanadi|Elektr ta’minoti yaxshilanadi|Gaz sarfi kamayadi"),2],
+["O‘zbekiston uchun ustuvor yo‘nalishlar jadvalida «Shamol energetikasi» yo‘nalishining kutilayotgan samarasi nima?",T("Energiya diversifikatsiyasi|Havo sifati yaxshilanadi|Elektr ta’minoti yaxshilanadi|Resurslardan samarali foydalanish"),0],
+["O‘zbekiston uchun ustuvor yo‘nalishlar jadvalida «Elektrotransport» yo‘nalishining kutilayotgan samarasi nima?",T("Energiya diversifikatsiyasi|Havo sifati yaxshilanadi|Elektr ta’minoti yaxshilanadi|Gaz sarfi kamayadi"),1],
+["O‘zbekiston uchun ustuvor yo‘nalishlar jadvalida «Issiqlik izolatsiyasi» yo‘nalishining kutilayotgan samarasi nima?",T("Energiya diversifikatsiyasi|Havo sifati yaxshilanadi|Elektr ta’minoti yaxshilanadi|Gaz sarfi kamayadi"),3],
+["O‘zbekiston uchun ustuvor yo‘nalishlar jadvalida «Suv tejash texnologiyasi» yo‘nalishining kutilayotgan samarasi nima?",T("Energiya diversifikatsiyasi|Havo sifati yaxshilanadi|Elektr ta’minoti yaxshilanadi|Resurslardan samarali foydalanish"),3],
+["Shaharlarni energiya bilan ta’minlash muammolaridan biri bo‘lgan «Talab va taklif nomuvofiqligi» O‘zbekistonda qanday oqibatlarga olib keladi?",T("Narxlarning keskin pasayishiga|3-4 soatlik (ba’zan undan uzoqroq) uzilishlarga|Energiya iste’molining 50% ga qisqarishiga|Qayta tiklanuvchi energiya ulushining avtomatik oshishiga"),1],
+["Energiya manbalariga bog‘liqlik va resurs cheklovlari muammosida O‘zbekistonda gidroenergiya qanday omildan ta’sirlanadi?",T("Shamol tezligining pasayishidan|Suv tanqisligidan|Quyosh radiatsiyasining kamayishidan|Biomassa yetishmovchiligidan"),1],
+["Energiya samaradorligi pastligi muammosi qaysi omillar bilan bog‘liq?",T("Faqat eski binolar bilan|Eski binolar, past samarali isitish/sovitish tizimlari, yo‘qotishli texnologiyalar va oqilona iste’mol madaniyatining yetarli emasligi|Faqat hisoblagichlarning buzilishi bilan|Faqat kadrlar yetishmovchiligi bilan"),1],
+["Iqlim o‘zgarishi va ekstremal ob-havo shaharlarda qanday effektni keltirib chiqaradi, bu esa energiya iste’molini oshiradi?",T("«Sovuq orol» effekti|«Issiq orol» effekti|«Yashil orol» effekti|«Nam orol» effekti"),1],
+["Kadrlar, texnik xizmat va boshqaruv muammolari qatoriga kiradigan holat qaysi?",T("Xodimlar qo‘nimsizligi (ba’zi tizimlarda 30% atrofida ketish)|Xodimlarning ish haqining haddan tashqari yuqoriligi|Avariya brigadalarining haddan tashqari ko‘pligi|Hisoblagichlarning 100% ma’lumot uzatishi"),0],
+["Qayta tiklanuvchi energiya integratsiyasi va boshqa xatarlar qatoriga kirmaydigan omil qaysi?",T("Tarmoqqa ulanishdagi to‘siqlar|Moliyaviy/huquqiy jihatlar|Kiberxavfsizlik tahdidlari|Qazilma yoqilg‘i narxlarining o‘zgarmasligi"),3],
+["Urbanizatsiya nafaqat hududiy joylashuvni o‘zgartiradi, balki qaysi tizimlarga bevosita ta’sir ko‘rsatadi?",T("Faqat transport tizimiga|Faqat ekologiya tizimiga|Iqtisodiyot, ekologiya, transport, infratuzilma va energiya iste’moli tizimlariga|Faqat energiya iste’moli tizimiga"),2],
+["Shaharlarda energiya iste’molining asosiy qismi qaysi uchta yo‘nalishga to‘g‘ri keladi?",T("Binolar, Transport, Sanoat|Qishloq xo‘jaligi, Transport, Savdo|Binolar, Qishloq xo‘jaligi, Sanoat|Transport, Sanoat, O‘rmon xo‘jaligi"),0],
+["IEA ma’lumotlariga ko‘ra, 2024-yilda umumiy energiya talabi o‘sishi qancha foizni tashkil etdi?",T("Taxminan 1,2%|Taxminan 2,2%|Taxminan 3,2%|Taxminan 4,2%"),1],
+["IEA ma’lumotlariga ko‘ra, 2025-yilda umumiy energiya talabi o‘sishi qancha foizni tashkil etishi prognoz qilingan?",T("Taxminan 1,3%|Taxminan 2,3%|Taxminan 3,3%|Taxminan 4,3%"),0],
+["2024-yilda elektr energiyasi talabi qancha foizga o‘sdi?",T("~2,3%|~3,3%|~4,3%|~5,3%"),2],
+["2025-yilda elektr energiyasi talabi qancha foizga o‘sishi kutilmoqda?",T("~1%|~2%|~3%|~4%"),2],
+["Rivojlanayotgan mamlakatlar (ayniqsa Xitoy va Hindiston) energiya talabi o‘sishining qancha qismini ta’minladilar?",T("Asosiy qismini|Ikkinchi darajali qismini|Kichik qismini|Hech qanday qismini"),0],
+["Urbanizatsiyaning salbiy oqibatlari qatoriga kirmaydigan holat qaysi?",T("Elektr ta’minotida uzilishlar|Gaz va issiqlik tizimlarida bosim pasayishi|Transport tirbandliklari|Energiya narxlarining pasayishi"),3],
+["To‘g‘ri boshqarilgan urbanizatsiya qanday imkoniyatlarni yaratadi?",T("Markazlashmagan issiqlik ta’minoti|Uzoq masofali transport|Shaxsiy avtomobillardan foydalanishni oshirish|Markazlashgan issiqlik ta’minoti va qisqa masofali transport"),3],
+["O‘zbekistonda elektr energiyasi ishlab chiqarish 2010-yildan 2024-yilgacha qancha mlrd kWh ga oshdi?",T("20,76 mlrd kWh ga|30,76 mlrd kWh ga|40,76 mlrd kWh ga|50,76 mlrd kWh ga"),1],
+["«Aqlli shahar» konsepsiyasida qanday tizimlar joriy etiladi?",T("Faqat aqlli hisoblagichlar|Faqat elektromobillar zaryad stansiyalari|Aqlli hisoblagichlar, real vaqt monitoringi, elektromobillar zaryad stansiyalari, avtomatlashtirilgan transport, yashil hududlar va QTEM|Faqat yashil hududlar"),2],
+["Qayta tiklanuvchi energiya manbalari qaysilardan iborat?",T("Neft, tabiiy gaz, ko‘mir, uran|Gidroenergetika, shamol, quyosh, geotermal, biomassa va suv oqimi|Ko‘mir, atom, shamol, quyosh|Tabiiy gaz, biomassa, atom, gidro"),1],
+["Quyosh energiyasining asosiy foydalanish yo‘nalishlaridan biri bo‘lmagan qatorni aniqlang.",T("Quyosh fotoelektrik (PV) panellari|Quyosh issiqlik qurilmalari (kollektor)|BIPV tizimlari|Gidroturbinalar"),3],
+["BIPV tizimlari nima?",T("Quyosh panellarini bino fasadi, tomi va boshqa konstruktiv elementlariga integratsiya qilish|Suvni isitish uchun quyosh nurlaridan foydalanish|Shamol energiyasini binoga ulash|Biomassani binoda yoqish"),0],
+["Shamol energiyasi qanday prinsipda ishlaydi?",T("Quyosh nurlarini to‘g‘ridan-to‘g‘ri elektrga aylantirish|Shamolning kinetik energiyasidan foydalanib, uni mexanik yoki elektr energiyasiga aylantirish|Suv oqimining potensial energiyasidan foydalanish|Yer qa’ridagi issiqlikdan foydalanish"),1],
+["Suv energiyasi (gidroenergiya) qanday ta’riflanadi?",T("Daryo, suv omborlari va boshqa suv oqimlarining potensial va kinetik energiyasidan foydalanib elektr energiyasi ishlab chiqarish|Okean to‘lqinlaridan faqat issiqlik olish|Suv bug‘idan faqat mexanik kuch olish|Suv oqimidan faqat kimyoviy energiya olish"),0],
+["Geotermal energiya nima?",T("Quyosh nurlarining yer yuzasiga tushishidan hosil bo‘ladigan energiya|Yer qa’rida to‘plangan issiqlik energiyasidan foydalanishga asoslangan energiya|Shamolning yer yuzasidagi harakatidan hosil bo‘ladigan energiya|Organik chiqindilarning chirishidan hosil bo‘ladigan energiya"),1],
+["Bioenergiya tarkibiga asosan nimalar kiradi?",T("Neft, gaz, ko‘mir|Biomassa, biogaz va bioyoqilg‘ilar|Uran, plutoniy, toriy|Suv, shamol, quyosh"),1],
+["Oqim energiyasi qanday hosil qilinadi?",T("Daryo, kanal va boshqa tabiiy yoki sun’iy suv oqimlarining kinetik energiyasidan foydalanib|Okean to‘lqinlarining potensial energiyasidan foydalanib|Yer osti suvlarining haroratidan foydalanib|Suv bug‘ining bosimidan foydalanib"),0],
+["Prezidentning qaysi yildagi Farmoni «Muqobil energiya manbalarini yanada rivojlantirish chora-tadbirlari to‘g‘risida» qabul qilingan?",T("2010 yil 1 mart|2013 yil 1 mart|2015 yil 1 mart|2018 yil 1 mart"),1],
+["Dekarbonizatsiya jarayonida uglerod chiqindilarini kamaytirish qaysi tarmoqlarda maqsad qilinadi?",T("Faqat transportda|Faqat qishloq xo‘jaligida|Energiya ishlab chiqarish, sanoat, transport, qurilish va qishloq xo‘jaligida|Faqat maishiy xizmatlarda"),2],
+["Iqlim siyosati faqat ekologik yo‘nalish emas, balki qaysi siyosatning ham tarkibiy qismi hisoblanadi?",T("Faqat harbiy siyosatning|Iqtisodiy va ijtimoiy siyosatning|Faqat tashqi siyosatning|Faqat madaniy siyosatning"),1],
+["Iqlim siyosatining vazifalaridan biri bo‘lgan «aholini iqlim xatarlariga moslashtirish» qaysi qatorda to‘g‘ri ko‘rsatilgan?",T("Aholini iqlim xatarlariga moslashtirish|Aholini shaharlardan qishloqlarga ko‘chirish|Aholining energiya iste’molini cheklash|Aholining transportdan foydalanishini taqiqlash"),0],
+["Toshkent shahrida iqlim siyosatining amaliy ko‘rinishi hisoblanadigan chora-tadbirlardan biri qaysi?",T("Ko‘mir elektr stansiyalarini ko‘paytirish|Elektrobuslar, yashil hududlarni kengaytirish, metro infratuzilmasini rivojlantirish|Shaxsiy avtomobillar uchun yo‘llarni kengaytirish|Yashil hududlarni qisqartirish"),1],
+["Shaharlarda energiya iste’molining asosiy qismi uchta yo‘nalishga to‘g‘ri keladi. Ulardan biri «Binolar». Ikkinchisi qaysi?",T("Qishloq xo‘jaligi|Transport|O‘rmon xo‘jaligi|Baliqchilik"),1],
+["Shaharlarda energiya iste’molining asosiy qismi uchta yo‘nalishga to‘g‘ri keladi. Ulardan biri «Binolar», ikkinchisi «Transport». Uchinchisi qaysi?",T("Sanoat (shahar hududlaridagi ishlab chiqarish va xizmatlar)|Qishloq xo‘jaligi|O‘rmon xo‘jaligi|Baliqchilik"),0],
+["O‘zbekistonda ishlab chiqarish ba’zan talabga yetmaydi, natijada qanday holatlar kuzatiladi?",T("1-2 soatlik uzilishlar|3-4 soatlik (ba’zan undan uzoqroq) uzilishlar, svetoforlar ishlamasligi|Energiya narxining 50% ga tushishi|Elektr energiyasining haddan tashqari ko‘pligi"),1],
+["Energiya samaradorligi pastligi muammosida shahar elektr tarmoqlarida qaysi masalalar dolzarb?",T("Faqat yangi kabellar tortish|Reaktiv quvvat kompensatsiyasi va yuklamalarni aniq hisoblash|Faqat hisoblagichlarni olib tashlash|Faqat transformatorlarni yoqish"),1],
+["Iqlim o‘zgarishi va ekstremal ob-havo shaharlarda kabellar va transformatorlarga qanday ta’sir qiladi?",T("Ularni sovutadi va muddatini uzaytiradi|Haddan tashqari yuklama ostida kuyadi yoki ishdan chiqadi|Ularning o‘tkazuvchanligini oshiradi|Ularga hech qanday ta’sir qilmaydi"),1],
+["Kadrlar va texnik xizmat muammolarida hisoblagichlarning qanday holati kuzatiladi?",T("Barchasi yangi va ma’lumot uzatadi|Bir qismi ma’lumot uzatmaydi, qarzdorlik va yo‘qotishlar saqlanib qoladi|Barchasi avtomatik ravishda ta’mirlanadi|Hisoblagichlar umuman o‘rnatilmagan"),1],
+["Qayta tiklanuvchi energiya integratsiyasidagi xatarlardan biri «kiberxavfsizlik tahdidlari» qaysi qatorda to‘g‘ri tilga olingan?",T("Kiberxavfsizlik tahdidlari mavjud|Kiberxavfsizlik faqat banklarda muammo|Kiberxavfsizlik energiya tizimiga ta’sir qilmaydi|Kiberxavfsizlik faqat qishloq joylarda muammo"),0],
+["Urbanizatsiya jarayonining jadallashuvi natijasida shaharlarda nima keskin ortib bormoqda?",T("Qishloq xo‘jaligi maydonlari|Aholi soni va iqtisodiy faoliyat|O‘rmonzorlar|Bo‘sh yer maydonlari"),1],
+["Shaharlarda har bir kishiga to‘g‘ri keladigan energiya sarfi qishloq joylarga nisbatan qanday?",T("Ancha past|Bir xil|Ancha yuqori|Nolga teng"),2],
+["Urbanizatsiyaning energiya iste’moliga ta’sir etuvchi omillardan «Sanoat korxonalari» qanday ta’sir ko‘rsatadi?",T("Elektr va issiqlik iste’molini oshiradi|Elektr va issiqlik iste’molini kamaytiradi|Faqat suv iste’molini oshiradi|Energiya iste’moliga ta’sir qilmaydi"),0],
+["Urbanizatsiyaning energiya iste’moliga ta’sir etuvchi omillardan «Savdo markazlari» qanday ta’sir ko‘rsatadi?",T("Konditsioner, yoritish va uskunalar energiyasi kamayadi|Konditsioner, yoritish va uskunalar energiyasi ko‘payadi|Faqat tabiiy yoritishdan foydalaniladi|Energiya iste’moli nolga tushadi"),1],
+["Shahar energiya iste’molining global darajadagi umumiy energiya talabidagi ulushi qancha?",T("50-55%|60-65%|70-75%|80-85%"),2],
+["Oxirgi 5 yil (taxminan 2021–2025) davomida asosiy yo‘nalishlardan biri bo‘lgan «elektrlashtirishning tezlashishi» qaysi qatorda to‘g‘ri ko‘rsatilgan?",T("Elektrlashtirishning sekinlashishi|Elektrlashtirishning tezlashishi|Elektrlashtirishning to‘xtashi|Elektrlashtirishning bekor qilinishi"),1],
+["Oxirgi 5 yil davomida «sovutish va ma’lumot markazlari talabining o‘sishi» qaysi qatorda to‘g‘ri?",T("Sovutish talabining kamayishi|Sovutish va ma’lumot markazlari talabining o‘sishi|Ma’lumot markazlarining yopilishi|Sovutish tizimlarining bekor qilinishi"),1],
+["Oxirgi 5 yil davomida «binolar sektorining ustunligi» qaysi qatorda to‘g‘ri?",T("Binolar sektorining ahamiyatsizligi|Binolar sektorining ustunligi|Binolar sektorining yo‘q qilinishi|Binolar sektorining qishloqqa ko‘chirilishi"),1],
+["O‘zbekistonda 2022-yil dekabr oyida qishning o‘ta sovuq kunlarida nima sabab bo‘ldi?",T("Elektr energiyasiga talabning keskin oshishi va tarmoqlarga haddan tashqari yuklama tushishi|Elektr energiyasiga talabning keskin kamayishi|Yangi elektr stansiyalarining ishga tushishi|Quyosh panellarining haddan tashqari ko‘p ishlashi"),0,1],
+["2022-yil dekabr oyidagi energiya inqirozi mamlakatda qanday chora-tadbirlarni talab qildi?",T("Ko‘mir elektr stansiyalarini ko‘paytirish|Qayta tiklanuvchi energiya manbalari bazasini rivojlantirish bo‘yicha shoshilinch chora-tadbirlarni|Elektr energiyasi eksportini to‘xtatish|Aholini shaharlardan ko‘chirish"),1,1],
+["Dekarbonizatsiya va «yashil» iqtisodiyotga o‘tish siyosati qaysi tushuncha bilan bog‘liq?",T("Uglerod chiqindilarini oshirish|Uglerod chiqindilarini kamaytirish (dekarbonizatsiya)|Qazilma yoqilg‘ini ko‘paytirish|O‘rmonlarni kesish"),1],
+["«Quyosh issiqlik qurilmalari (kollektor)» nima uchun ishlatiladi?",T("Elektr energiyasi ishlab chiqarish uchun|Suv va boshqa muhitlarni isitishda|Shamol energiyasini saqlash uchun|Biomassani yoqish uchun"),1],
+["Shamol energiyasidan asosan qanday qurilmalar yordamida elektr energiyasi ishlab chiqariladi?",T("Quyosh panellari|Shamol turbinalari (generatorlari)|Gidroturbinalar|Geotermal nasoslar"),1],
+["Gidroelektr stansiyalarda suv oqimi nima qiladi?",T("Gidroturbinalarni aylantiradi, turbina esa generatorni harakatga keltirib, elektr energiyasi hosil qiladi|To‘g‘ridan-to‘g‘ri elektr energiyasiga aylanadi|Faqat suvni isitadi|Faqat suvni tozalaydi"),0],
+["Geotermal energiyada Yerning ichki issiqligi nima qiladi?",T("Yer osti suvlari va bug‘larni qizdiradi, ulardan elektr ishlab chiqarish yoki binolarni isitish uchun foydalanish mumkin|Faqat yer yuzasini qizdiradi|Faqat shamolni hosil qiladi|Faqat suv oqimini tezlashtiradi"),0],
+["Bioenergiya qanday xomashyolardan olinadi?",T("Neft va gazdan|O‘simliklar, qishloq xo‘jaligi va maishiy chiqindilar, yog‘och, chorvachilik chiqindilari hamda boshqa organik xomashyolardan|Uran rudalaridan|Ko‘mirdan"),1],
+["Oqim energiyasida suv oqimining harakati nima qiladi?",T("Maxsus turbinalarni aylantiradi, turbina esa generator yordamida mexanik energiyani elektr energiyasiga aylantiradi|Faqat suvni tozalaydi|Faqat suvni isitadi|Faqat suvni saqlaydi"),0],
+["1992-yildagi United Nations Iqlim konvensiyasining mazmuni nima?",T("Emissiyani kamaytirish majburiyatlari|Global hamkorlikni boshladi|Harorat o‘sishini cheklash|Net Zero strategiyalari"),1],
+["1997-yildagi Kyoto Protocol hujjatining mazmuni nima?",T("Global hamkorlikni boshladi|Emissiyani kamaytirish majburiyatlari|Harorat o‘sishini cheklash|Energiya transformatsiyasi"),1],
+["2015-yildagi Paris Agreement hujjatining mazmuni nima?",T("Global hamkorlikni boshladi|Emissiyani kamaytirish majburiyatlari|Harorat o‘sishini cheklash|Net Zero strategiyalari"),2],
+["2021-yildagi COP26 sammitining markaziy mavzusi nima edi?",T("Global hamkorlikni boshlash|Emissiyani kamaytirish majburiyatlari|Net Zero strategiyalari|Energiya transformatsiyasi"),2],
+["2023-yildagi COP28 sammitining markaziy mavzusi nima edi?",T("Global hamkorlikni boshlash|Emissiyani kamaytirish majburiyatlari|Net Zero strategiyalari|Energiya transformatsiyasi"),3],
+["Zamonaviy energetika tizimlarida energiya ishlab chiqarish, uzatish va iste’molchilarni ta’minlash jarayonlari turli boshqaruv modellari asosida tashkil etiladi. Ushbu modellarning eng asosiylari qaysilar?",T("Markazlashgan va markazlashmagan energiya tizimlari|Smart grid va microgrid tizimlari|Gidravlik va termal energiya tizimlari|An’anaviy va innovatsion energiya tizimlari"),0],
+["Markazlashgan energiya tizimi qanday ta’riflanadi?",T("Energiyaning iste’molchiga yaqin hududda kichik yoki o‘rta quvvatli manbalarda ishlab chiqarilishi|Elektr energiyasi yoki issiqlik yirik elektr stansiyalari, GESlar, IESlar yoki issiqlik markazlarida ishlab chiqarilib, magistral tarmoqlar orqali uzoq masofadagi iste’molchilarga yetkazib beriladigan tizim|Energiyaning faqat qayta tiklanuvchi manbalardan olinadigan tizimi|Energiyaning faqat mahalliy tarmoqlar orqali taqsimlanadigan tizimi"),1],
+["Markazlashgan tizimning asosiy xususiyatlaridan biri bo‘lmagan qatorni aniqlang.",T("Yirik ishlab chiqarish quvvatlari|Yagona elektr tarmog‘i|Mahalliy ishlab chiqarish|Markaziy dispetcher boshqaruvi"),2],
+["Markazlashgan tizimning asosiy xususiyatlari qatoriga kirmaydigan omil qaysi?",T("Katta transformator podstansiyalari|Uzoq masofali uzatish liniyalari|Barqaror ommaviy ta’minot|Mustaqil yoki yarim mustaqil ishlash imkoniyati"),3],
+["Markazlashgan tizimning afzalliklaridan biri qaysi?",T("Uzatishdagi yo‘qotishlarning kamayishi|Masshtab iqtisodiyoti – yirik stansiyalarda energiya ishlab chiqarish tannarxi nisbatan past bo‘lishi mumkin|Qurilish xarajatlarining pastligi|Chekka hududlarni ulashning arzonligi"),1],
+["Markazlashgan tizimning afzalliklari qatoriga kirmaydigan holat qaysi?",T("Markaziy boshqaruv qulayligi – yagona tizimda yuklamani boshqarish osonlashadi|Yirik sanoatni ta’minlash imkoniyati|Zaxira quvvatlarni boshqarish – umumiy tarmoq orqali muvozanat saqlanadi|Avariya yuz bersa faqat kichik hudud zarar ko‘rishi"),3],
+["Markazlashgan tizimning kamchiliklaridan biri qaysi?",T("Mahalliy sharoitga moslashuvchanlikning yuqoriligi|Uzoq uzatish liniyalarida energiya yo‘qotishlari|Dastlabki uskunalarning arzonligi|Qayta tiklanuvchi energiyaga moslashuvchanlik"),1],
+["Markazlashgan tizimning kamchiliklari qatoriga kirmaydigan omil qaysi?",T("Avariya yuz bersa katta hudud zarar ko‘rishi|Qurilish xarajatlarining yuqoriligi|Ekologik yuklama yirik hududda jamlanishi|Texnik xizmat ko‘rsatishning tarqoq holda murakkabligi"),3],
+["Markazlashmagan tizim qanday ta’riflanadi?",T("Energiyaning yirik stansiyalarda ishlab chiqarilib, magistral tarmoqlar orqali uzatilishi|Energiyaning iste’molchiga yaqin hududda kichik yoki o‘rta quvvatli manbalarda ishlab chiqarilishi va mahalliy tarmoqlar orqali taqsimlanishi|Energiyaning faqat atom stansiyalarida ishlab chiqarilishi|Energiyaning faqat issiqlik markazlarida ishlab chiqarilishi"),1],
+["Markazlashmagan tizimga kiradigan obyektlar qaysi qatorda to‘g‘ri ko‘rsatilgan?",T("Yirik IESlar, magistral GESlar, atom elektr stansiyalari|Quyosh panellari, shamol turbinalari, biogaz qurilmalari, mini-GES, microgrid va kogeneratsiya stansiyalari|Faqat yirik transformator podstansiyalari|Faqat uzoq masofali uzatish liniyalari"),1],
+["Markazlashmagan tizimning asosiy xususiyatlaridan biri bo‘lmagan qatorni aniqlang.",T("Mahalliy ishlab chiqarish|Iste’molchiga yaqin joylashuv|Kichik quvvatli obyektlar|Yagona markaziy dispetcher boshqaruvi"),3],
+["Markazlashmagan tizimning asosiy xususiyatlari qatoriga kirmaydigan omil qaysi?",T("Aqlli boshqaruv|Qayta tiklanuvchi energiya integratsiyasi|Mustaqil yoki yarim mustaqil ishlash imkoniyati|Uzoq masofali uzatish liniyalari"),3],
+["Markazlashmagan tizimning afzalliklaridan biri qaysi?",T("Masshtab iqtisodiyoti tufayli tannarxning pastligi|Uzatishdagi yo‘qotishlar kamayadi - energiyadan foydalanish samaradorligi esa oshadi|Yirik sanoatni ta’minlash imkoniyati|Markaziy boshqaruv qulayligi"),1],
+["Markazlashmagan tizimning afzalliklari qatoriga kirmaydigan holat qaysi?",T("Elektr ta’minoti ishonchliligi oshadi – bitta nosozlik butun hududni to‘xtatmaydi|Qishloq va chekka hududlar uchun qulay|Qayta tiklanuvchi energiyaga mos – quyosh va shamol bilan integratsiya oson|Zaxira quvvatlarni umumiy tarmoq orqali boshqarish"),3],
+["Markazlashmagan tizimning kamchiliklaridan biri qaysi?",T("Uzoq uzatish liniyalarida energiya yo‘qotishlari|Dastlabki uskunalar qimmat bo‘lishi mumkin|Avariya yuz bersa katta hudud zarar ko‘rishi|Ekologik yuklama yirik hududda jamlanishi"),1],
+["Markazlashmagan tizimning kamchiliklari qatoriga kirmaydigan omil qaysi?",T("Akkumulyator yoki zaxira tizim talab etiladi|Texnik xizmat ko‘rsatish tarqoq holda murakkab|Yuklamani balanslash qiyinroq|Chekka hududlarni ulash qimmatga tushishi"),3],
+["Markazlashgan va markazlashmagan energiya tizimi taqqoslama tahliliga ko‘ra, markazlashgan tizimda ishlab chiqarish manbai qanday?",T("Kichik/mahalliy manbalar|Yirik stansiyalar|Aralash manbalar|Faqat qayta tiklanuvchi manbalar"),1],
+["Markazlashgan va markazlashmagan energiya tizimi taqqoslama tahliliga ko‘ra, markazlashmagan tizimda uzatish masofasi qanday?",T("Uzoq|Qisqa|O‘rtacha|Cheksiz"),1],
+["Markazlashgan va markazlashmagan energiya tizimi taqqoslama tahliliga ko‘ra, markazlashgan tizimda yo‘qotishlar qanday?",T("Past|Yuqori|Nolga teng|O‘zgaruvchan"),1],
+["Markazlashgan va markazlashmagan energiya tizimi taqqoslama tahliliga ko‘ra, markazlashmagan tizimda boshlang‘ich investitsiya qanday?",T("Juda katta|Bosqichma-bosqich|Umuman talab qilinmaydi|Faqat davlat tomonidan qoplanadi"),1],
+["Markazlashgan va markazlashmagan energiya tizimi taqqoslama tahliliga ko‘ra, markazlashgan tizimda boshqaruv qanday?",T("Lokal/aqlli|Markaziy|Mustaqil|Avtomatlashtirilmagan"),1],
+["Markazlashgan va markazlashmagan energiya tizimi taqqoslama tahliliga ko‘ra, markazlashmagan tizimda qayta tiklanuvchi energiya integratsiyasi qanday?",T("Cheklangan integratsiya|Juda qulay|Imkonsiz|Faqat nazariy jihatdan mumkin"),1],
+["Markazlashgan va markazlashmagan energiya tizimi taqqoslama tahliliga ko‘ra, markazlashgan tizimda avariya xavfi qanday ta’sir qiladi?",T("Lokal ta’sir|Katta hududga ta’sir qiladi|Hech qanday ta’sir qilmaydi|Faqat iqtisodiy ta’sir ko‘rsatadi"),1],
+["O‘zbekiston sharoitida tarixan qaysi energetika tizimi ustun bo‘lib kelgan?",T("Markazlashmagan energetika tizimi|Markazlashgan energetika tizimi|Faqat qayta tiklanuvchi energiya tizimi|Faqat microgrid tizimi"),1],
+["O‘zbekistonda so‘nggi yillarda markazlashmagan tizim qaysi yo‘nalishlarda kuchaymoqda?",T("Faqat yirik issiqlik elektr stansiyalarida|Xonadonlarda quyosh panellari, korxonalarda avtonom elektr tizimlari, qishloqlarda mini-quyosh stansiyalari|Faqat magistral elektr tarmoqlarida|Faqat atom elektr stansiyalarida"),1],
+["O‘zbekistonda markazlashmagan tizimning rivojlanish yo‘nalishlaridan biri bo‘lmagan qatorni aniqlang.",T("Suv nasoslari uchun quyosh energiyasi|Yangi massivlarda lokal issiqlik tizimlari|Yirik magistral gaz quvurlarini kengaytirish|Korxonalarda avtonom elektr tizimlari"),2],
+["Ko‘pchilik ekspertlar kelajakda qanday model ustun bo‘lishini ta’kidlaydi?",T("Sof markazlashgan model|Sof markazlashmagan model|Gibrid model|Faqat an’anaviy model"),2],
+["Gibrid modelda qanday xususiyatlar saqlanadi yoki qo‘llaniladi?",T("Faqat milliy tarmoq saqlanadi|Milliy tarmoq saqlanadi, mahalliy quyosh/shamol manbalari ulanadi, akkumulyator saqlash tizimlari qo‘llanadi|Faqat akkumulyator saqlash tizimlari qo‘llanadi|Faqat iste’molchi «prosumer»ga aylanadi"),1],
+["Gibrid modelda iste’molchi qanday rolga ega bo‘ladi?",T("Faqat iste’molchi|Faqat ishlab chiqaruvchi|«Prosumer»ga aylanadi (ham iste’molchi, ham ishlab chiqaruvchi)|Faqat kuzatuvchi"),2],
+["Markazlashgan tizim qaysi maqsadlar uchun samarali hisoblanadi?",T("Moslashuvchanlik va yashil rivojlanish|Yirik sanoat va ommaviy ta’minot|Chekka hududlarni ta’minlash|Mahalliy energiya xavfsizligi"),1],
+["Markazlashmagan tizim qaysi jihatdan istiqbolli hisoblanadi?",T("Yirik sanoatni ta’minlash|Moslashuvchanlik, energiya xavfsizligi va yashil rivojlanish nuqtai nazaridan|Uzoq masofalarga energiya uzatish|Markaziy boshqaruv qulayligi"),1],
+["O‘zbekiston uchun optimal yo‘l qanday ta’riflanadi?",T("Faqat markazlashmagan energiya manbalarini kengaytirish|Faqat milliy tarmoqni saqlash|Milliy tarmoqni saqlagan holda markazlashmagan energiya manbalarini kengaytirish|Markazlashgan tizimdan butunlay voz kechish"),2],
+["Smart Grid (aqlli elektr tarmog‘i) qanday ta’riflanadi?",T("Faqat elektr stansiyadan iste’molchiga energiya uzatish tamoyiliga asoslangan tizim|Axborot-kommunikatsiya texnologiyalari, avtomatika, sensorlar, sun’iy intellekt va real vaqt monitoringi orqali boshqariladigan zamonaviy elektr tarmog‘i|Faqat qishloq joylarda mustaqil ishlash uchun mo‘ljallangan tizim|Faqat yirik sanoat zonalarida qo‘llaniladigan tizim"),1],
+["Smart Gridning asosiy maqsadi nima?",T("Elektr energiyasini faqat bir yo‘nalishda uzatish|Elektr energiyasini ishlab chiqarish, uzatish, taqsimlash va iste’mol qilish jarayonlarini samarali, xavfsiz va moslashuvchan boshqarish|Faqat qayta tiklanuvchi energiyani ishlab chiqarish|Faqat energiya yo‘qotishlarini oshirish"),1],
+["Shaharsozlik nuqtai nazaridan Smart Gridning eng muhim jihati nima?",T("Faqat turar-joylarni energiya bilan ta’minlash|Turar-joylar, jamoat binolari, quyosh panellari, energiya saqlash qurilmalari va elektromobillarni yagona aqlli energiya tizimiga integratsiya qilish|Faqat jamoat binolarini energiya bilan ta’minlash|Faqat elektromobillarni zaryadlash"),1],
+["Smart Grid tizimining afzalliklaridan biri qaysi?",T("Energiya yo‘qotishlari kamayadi – real vaqt monitoringi orqali nosozliklar tez aniqlanadi|Energiya yo‘qotishlari oshadi|Ta’minot ishonchliligi pasayadi|Iste’molchi nazorati susayadi"),0],
+["Smart Grid tizimining afzalliklari qatoriga kirmaydigan holat qaysi?",T("Ta’minot ishonchliligi oshadi – avariyalar avtomatik lokalizatsiya qilinadi|Iste’molchi nazorati kuchayadi – aqlli hisoblagich orqali sarf kuzatiladi|Qayta tiklanuvchi energiya manbalarining tarmoqqa ulanishini qiyinlashtiradi|Yuklama muvozanati ta’minlanadi – pik soatlarda boshqaruv kuchayadi"),2],
+["Microgrid qanday ta’riflanadi?",T("Butun mamlakatni qamrab oluvchi yagona elektr tizimi|Ma’lum hudud, bino, kampus, sanoat zonasi yoki mahalla doirasida ishlovchi kichik mustaqil elektr tizimi|Faqat qishloq joylarda ishlatiladigan elektr tizimi|Faqat yirik shaharlarda ishlatiladigan elektr tizimi"),1],
+["Microgrid qanday rejimlarda ishlashi mumkin?",T("Faqat markaziy tarmoqqa ulangan holda|Faqat mustaqil («island mode») rejimda|Markaziy tarmoqqa ulangan holda ham, mustaqil («island mode») rejimda ham|Faqat zaxira rejimda"),2],
+["Microgrid odatda qaysi elementlardan iborat bo‘ladi?",T("Faqat quyosh panellari va shamol generatorlari|Quyosh panellari, shamol generatorlari, dizel yoki gaz generator, batareya saqlash tizimi, boshqaruv moduli, lokal taqsimlash tarmog‘i|Faqat dizel generator va batareya saqlash tizimi|Faqat boshqaruv moduli va lokal taqsimlash tarmog‘i"),1],
+["Microgrid tizimidagi elementlarning afzalliklaridan biri qaysi?",T("Mustaqil ishlash imkoniyati – markaziy tarmoq uzilganda ham energiya beradi|Markaziy tarmoqqa to‘liq qaramlik|Uzatish yo‘qotishlarining oshishi|Favqulodda holatlarda ishonchsiz manba bo‘lishi"),0],
+["Microgrid tizimining afzalliklari qatoriga kirmaydigan holat qaysi?",T("Chekka hududlar uchun qulay|Mahalliy energiya ishlab chiqarish – uzatish yo‘qotishlari kamayadi|Favqulodda holatlarda ishonchli manba – kasalxona, aeroport, harbiy obyektlarda muhim|Yashil energiyaga moslashmaganligi"),3],
+["Microgrid tizimi qaysi obyektlarda favqulodda holatlarda ishonchli manba sifatida muhim hisoblanadi?",T("Faqat turar-joy binolarida|Kasalxona, aeroport, harbiy obyektlarda|Faqat qishloq xo‘jaligi maydonlarida|Faqat savdo markazlarida"),1],
+["Shahar aholisi sonining ortishi natijasida elektr yuklamasi ko‘payadi. Ayniqsa qaysi obyektlar katta quvvat talab qiladi?",T("Faqat turar-joy binolari|Ko‘p qavatli uylar, metro, savdo markazlari, data-markazlar va sanoat zonalari|Faqat qishloq xo‘jaligi obyektlari|Faqat kichik do‘konlar"),1],
+["Smart Grid tizimi shahardagi bunday yuklamani qanday boshqaradi?",T("Yuklamani boshqarmaydi|Smart Grid tizimi bunday yuklamani boshqaradi, Microgrid esa alohida hududlarni mustaqil ta’minlaydi|Faqat Microgrid tizimi yuklamani boshqaradi|Ikkala tizim ham yuklamani boshqara olmaydi"),1],
+["Amerika Qo‘shma Shtatlarida microgrid qayerlarda keng qo‘llanilganligi misol tariqasida keltirilgan?",T("Faqat turar-joy massivlarida|Universitet kampuslari va harbiy bazalarda|Faqat qishloq joylarda|Faqat savdo markazlarida"),1],
+["Germaniyada Smart Grid orqali nima boshqarilishi misol tariqasida keltirilgan?",T("Atom energiyasi|Qayta tiklanuvchi energiya|Faqat ko‘mir energiyasi|Faqat gidroenergiya"),1],
+["Yaponiyada zilzilalardan keyin qaysi tizimlar rivojlantirilganligi misol tariqasida keltirilgan?",T("Smart Grid tizimlari|Favqulodda microgrid tizimlari|Faqat markazlashgan tizimlar|Faqat gidroenergetika tizimlari"),1],
+["Singapurda smart city loyihalari doirasida nima keng joriy etilganligi misol tariqasida keltirilgan?",T("Faqat an’anaviy energetika|Aqlli energetika|Faqat ko‘mir energetikasi|Faqat gidroenergetika"),1],
+["O‘zbekistonda elektr tarmoqlarini modernizatsiya qilish doirasida qaysi ishlar olib borilmoqda?",T("Faqat eski kabellarni almashtirish|Aqlli hisoblagichlarni joriy etish va qayta tiklanuvchi energiyani kengaytirish|Faqat yirik stansiyalarni qurish|Faqat markazlashgan tizimni kengaytirish"),1],
+["Smart Grid va Microgrid tizimlari kelajak energetikasining qanday qismi hisoblanadi?",T("Ikkinchi darajali qismi|Muhim tarkibiy qismi|Vaqtinchalik qismi|Hech qanday qismi emas"),1],
+["Markazlashgan va markazlashmagan energiya tizimi taqqoslama tahliliga ko‘ra, markazlashgan tizimda yo‘qotishlar qanday baholanadi?",T("Past|Yuqori|Nolga teng|O‘zgaruvchan"),1],
+["Markazlashgan va markazlashmagan energiya tizimi taqqoslama tahliliga ko‘ra, markazlashmagan tizimda yo‘qotishlar qanday baholanadi?",T("Yuqori|Past|Nolga teng|O‘zgaruvchan"),1],
+["Markazlashgan va markazlashmagan energiya tizimi taqqoslama tahliliga ko‘ra, markazlashgan tizimda qayta tiklanuvchi energiya integratsiyasi qanday?",T("Juda qulay|Cheklangan integratsiya|Imkonsiz|To‘liq integratsiya"),1],
+["Markazlashgan va markazlashmagan energiya tizimi taqqoslama tahliliga ko‘ra, markazlashmagan tizimda qayta tiklanuvchi energiya integratsiyasi qanday?",T("Cheklangan integratsiya|Juda qulay|Imkonsiz|Faqat nazariy jihatdan mumkin"),1],
+["Markazlashgan va markazlashmagan energiya tizimi taqqoslama tahliliga ko‘ra, markazlashgan tizimda avariya xavfi qanday ta’sir qiladi?",T("Lokal ta’sir|Katta hududga ta’sir qiladi|Hech qanday ta’sir qilmaydi|Faqat iqtisodiy ta’sir ko‘rsatadi"),1],
+["Markazlashgan va markazlashmagan energiya tizimi taqqoslama tahliliga ko‘ra, markazlashmagan tizimda avariya xavfi qanday ta’sir qiladi?",T("Katta hududga ta’sir qiladi|Lokal ta’sir|Butun mamlakatga ta’sir qiladi|Hech qanday ta’sir qilmaydi"),1],
+["Markazlashgan va markazlashmagan energiya tizimi taqqoslama tahliliga ko‘ra, markazlashgan tizimning boshqaruv turi qanday?",T("Lokal|Markaziy|Mustaqil|Avtomatlashtirilmagan"),1],
+["Markazlashgan va markazlashmagan energiya tizimi taqqoslama tahliliga ko‘ra, markazlashmagan tizimning boshqaruv turi qanday?",T("Markaziy|Lokal/aqlli|Mustaqil|Avtomatlashtirilmagan"),1],
+["Markazlashgan va markazlashmagan energiya tizimi taqqoslama tahliliga ko‘ra, markazlashgan tizimning boshlang‘ich investitsiyasi qanday?",T("Juda katta|Bosqichma-bosqich|Umuman talab qilinmaydi|Faqat davlat tomonidan qoplanadi"),0],
+["Markazlashgan va markazlashmagan energiya tizimi taqqoslama tahliliga ko‘ra, markazlashmagan tizimning boshlang‘ich investitsiyasi qanday?",T("Juda katta|Bosqichma-bosqich|Umuman talab qilinmaydi|Faqat davlat tomonidan qoplanadi"),1],
+["Markazlashgan va markazlashmagan energiya tizimi taqqoslama tahliliga ko‘ra, markazlashgan tizimning uzatish masofasi qanday?",T("Qisqa|Uzoq|O‘rtacha|Cheksiz"),1],
+["Markazlashgan va markazlashmagan energiya tizimi taqqoslama tahliliga ko‘ra, markazlashmagan tizimning uzatish masofasi qanday?",T("Uzoq|Qisqa|O‘rtacha|Cheksiz"),1],
+["Markazlashgan va markazlashmagan energiya tizimi taqqoslama tahliliga ko‘ra, markazlashgan tizimning ishlab chiqarish manbai qanday?",T("Kichik/mahalliy manbalar|Yirik stansiyalar|Aralash manbalar|Faqat qayta tiklanuvchi manbalar"),1],
+["Markazlashgan va markazlashmagan energiya tizimi taqqoslama tahliliga ko‘ra, markazlashmagan tizimning ishlab chiqarish manbai qanday?",T("Yirik stansiyalar|Kichik/mahalliy manbalar|Aralash manbalar|Faqat atom stansiyalari"),1],
+["Gibrid modelda «Prosumer» atamasi nimani anglatadi?",T("Faqat energiya iste’mol qiluvchi|Faqat energiya ishlab chiqaruvchi|Ham iste’molchi, ham ishlab chiqaruvchi|Faqat energiya saqlovchi"),2],
+["Gibrid modelda yuklama qanday boshqariladi?",T("Qo‘lda boshqariladi|AI (sun’iy intellekt) asosida boshqariladi|Faqat markaziy dispetcher tomonidan boshqariladi|Umuman boshqarilmaydi"),1],
+["Smart Grid tizimida iste’molchi nazorati qanday amalga oshiriladi?",T("Aqlli hisoblagich orqali sarf kuzatiladi|Qo‘lda yozib boriladi|Faqat oylik hisob-kitob asosida|Hech qanday nazorat qilinmaydi"),0],
+["Smart Grid tizimida yuklama muvozanati qachon ta’minlanadi?",T("Faqat tun vaqtlarida|Pik soatlarda boshqaruv kuchayadi|Faqat dam olish kunlari|Hech qachon ta’minlanmaydi"),1],
+["Microgrid tizimi qaysi holatlarda mustaqil ishlash imkoniyatiga ega?",T("Faqat yoz oylarida|Markaziy tarmoq uzilganda ham energiya beradi|Faqat qish oylarida|Faqat kunduzi"),1],
+["Microgrid tizimi chekka hududlar uchun nima uchun qulay?",T("Markazlashgan elektr tarmoqlaridan uzoqda joylashgan aholi punktlari va turar-joylarni mahalliy energiya manbalari orqali elektr energiyasi bilan ta’minlash imkonini beradi|Markazlashgan tarmoqqa ulash oson bo‘lgani uchun|Energiya narxi qimmat bo‘lgani uchun|Texnik xizmat ko‘rsatish oson bo‘lgani uchun"),0],
+["Microgrid tizimi mahalliy energiya ishlab chiqarish orqali nima qiladi?",T("Uzatish yo‘qotishlarini oshiradi|Uzatish yo‘qotishlarini kamaytiradi|Energiya sarfini oshiradi|Energiya sarfini o‘zgartirmaydi"),1],
+["Microgrid tizimi yashil energiyaga qanday moslashgan?",T("Qayta tiklanuvchi energiya manbalaridan, jumladan quyosh va shamol energiyasidan foydalanishni qo‘llab-quvvatlaydi|Faqat dizel generatorlardan foydalanadi|Faqat ko‘mir energiyasidan foydalanadi|Qayta tiklanuvchi energiyaga mos kelmaydi"),0],
+["Smart Grid va Microgrid tizimlari elektr ta’minotining qaysi xususiyatini oshirish imkonini beradi?",T("Ishonchliligini|Ishonchsizligini|Qaramligini|Murakkabligini"),0],
+["Smart Grid va Microgrid tizimlari energiya yo‘qotishlarini qanday o‘zgartiradi?",T("Oshiradi|Kamaytiradi|O‘zgartirmaydi|Nolga tushiradi"),1],
+["Smart Grid va Microgrid tizimlari iste’molchilarni qanday holatga aylantirish imkonini beradi?",T("Faqat iste’molchiga|Faol ishtirokchiga|Passiv kuzatuvchiga|Hech qanday holatga"),1],
+["An’anaviy elektr tarmoqlari qanday tamoyilga asoslangan?",T("Ikki tomonlama energiya uzatish|Bir yo‘nalishda - elektr stansiyadan iste’molchiga energiya uzatish|Faqat mahalliy energiya uzatish|Faqat qayta tiklanuvchi energiya uzatish"),1],
+["Bugungi kunda qanday tizimlarga ehtiyoj kuchaydi?",T("Bir yo‘nalishli, analog va qo‘lda boshqariladigan tizimlarga|Ikki tomonlama, raqamli va avtomatlashtirilgan tizimlarga|Faqat markazlashgan tizimlarga|Faqat an’anaviy tizimlarga"),1],
+["Smart Grid va Microgrid texnologiyalari zamonaviy energetikaning qanday yo‘nalishlaridan biriga aylandi?",T("Ikkinchi darajali yo‘nalishlaridan|Ustuvor yo‘nalishlaridan|Vaqtinchalik yo‘nalishlaridan|Tarixiy yo‘nalishlaridan"),1],
+["Smart Grid tizimida qayta tiklanuvchi energiya manbalarining tarmoqqa ulanishi qanday osonlashtiriladi?",T("Smart Grid quyosh, shamol va boshqa qayta tiklanuvchi energiya manbalaridan ishlab chiqariladigan elektr energiyasini umumiy elektr tarmog‘iga samarali integratsiya qilish imkonini beradi|Smart Grid faqat an’anaviy energiya manbalarini qo‘llab-quvvatlaydi|Smart Grid qayta tiklanuvchi energiyani tarmoqqa ulashni taqiqlaydi|Smart Grid qayta tiklanuvchi energiyaga ta’sir qilmaydi"),0],
+["Markazlashgan tizimda ekologik yuklama qanday jamlanadi?",T("Kichik hududlarda|Yirik hududda jamlanishi|Tarqoq holda|Umuman jamlanmaydi"),1],
+["Markazlashmagan tizimda karbon chiqindilari qanday o‘zgaradi?",T("Oshadi|Kamayadi - CO₂ va boshqa issiqxona gazlari miqdori qisqaradi|O‘zgarishsiz qoladi|Nolga tushadi"),1],
+["Markazlashmagan tizimning kamchiliklaridan biri bo‘lgan «standartlashtirish zarurati» qanday baholanadi?",T("Past|Yuqori|O‘rtacha|Umuman yo‘q"),1],
+["Markazlashmagan tizimda yuklamani balanslash qanday?",T("Oson|Qiyinroq|Avtomatik|Imkonsiz"),1],
+["Markazlashmagan tizimda texnik xizmat ko‘rsatish qanday?",T("Markazlashgan holda oson|Tarqoq holda murakkab|Umuman talab qilinmaydi|Faqat davlat tomonidan amalga oshiriladi"),1],
+["Markazlashmagan tizimda akkumulyator yoki zaxira tizim qanday?",T("Talab etilmaydi|Talab etiladi|Faqat yirik stansiyalarda talab etiladi|Faqat qishloq joylarda talab etiladi"),1],
+["Markazlashgan tizimda zaxira quvvatlarni boshqarish qanday amalga oshiriladi?",T("Umumiy tarmoq orqali muvozanat saqlanadi|Har bir iste’molchi o‘zi boshqaradi|Faqat mahalliy tarmoq orqali|Umuman boshqarilmaydi"),0],
+["Markazlashgan tizimda yirik sanoatni ta’minlash imkoniyati qanday obyektlar uchun qulay?",T("Faqat kichik do‘konlar uchun|Zavodlar, metro, temiryo‘l va yirik shaharlar uchun|Faqat qishloq xo‘jaligi uchun|Faqat turar-joylar uchun"),1],
+["Markazlashgan tizimda markaziy boshqaruv qulayligi nima beradi?",T("Yagona tizimda yuklamani boshqarish osonlashadi|Yuklamani boshqarish qiyinlashadi|Yuklama umuman boshqarilmaydi|Yuklama faqat qo‘lda boshqariladi"),0],
+["Markazlashgan tizimda masshtab iqtisodiyoti nima beradi?",T("Yirik stansiyalarda energiya ishlab chiqarish tannarxi nisbatan past bo‘lishi mumkin|Tannarx haddan tashqari yuqori bo‘ladi|Tannarx o‘zgarishsiz qoladi|Tannarx faqat chekka hududlarda past bo‘ladi"),0],
+["Markazlashmagan tizimda qishloq va chekka hududlar uchun qulaylik nima beradi?",T("Mahalliy sharoitga mos ravishda o‘rnatish orqali elektr tarmog‘ini qurish xarajatlari kamayadi, energiya ta’minotining ishonchliligi va aholining elektr energiyasidan foydalanish imkoniyati oshadi|Elektr tarmog‘ini qurish xarajatlari oshadi|Energiya ta’minotining ishonchliligi pasayadi|Aholining elektr energiyasidan foydalanish imkoniyati kamayadi"),0],
+["Markazlashmagan tizimda elektr ta’minoti ishonchliligi qanday oshadi?",T("Bitta nosozlik butun hududni to‘xtatmaydi|Bitta nosozlik butun hududni to‘xtatadi|Nosozliklar umuman bo‘lmaydi|Nosozliklar faqat markaziy tarmoqda bo‘ladi"),0],
+["Markazlashmagan tizimda uzatishdagi yo‘qotishlar qanday o‘zgaradi?",T("Kamayadi - energiyadan foydalanish samaradorligi esa oshadi|Oshadi - energiyadan foydalanish samaradorligi pasayadi|O‘zgarishsiz qoladi|Nolga tushadi"),0],
+["Markazlashgan tizimning kamchiliklaridan biri bo‘lgan «chekka hududlarni ulash» qanday baholanadi?",T("Arzon|Qimmatga tushishi|Bepul|Oson"),1],
+["Markazlashgan tizimning kamchiliklaridan biri bo‘lgan «qurilish xarajatlari» qanday baholanadi?",T("Past|Yuqoriligi|O‘rtacha|Nolga teng"),1],
+["Markazlashgan tizimning kamchiliklaridan biri bo‘lgan «avariya yuz bersa» qanday oqibatga olib keladi?",T("Faqat kichik hudud zarar ko‘rishi|Katta hudud zarar ko‘rishi|Hech qanday zarar ko‘rmasligi|Faqat iqtisodiy zarar ko‘rishi"),1],
+["Markazlashgan tizimning kamchiliklaridan biri bo‘lgan «uzoq uzatish liniyalarida» nima kuzatiladi?",T("Energiya yo‘qotishlari|Energiya ortishi|Energiya saqlanishi|Energiya o‘zgarishsiz qolishi"),0],
+["Markazlashmagan tizimning afzalliklaridan biri bo‘lgan «qayta tiklanuvchi energiyaga mos» nima anglatadi?",T("Quyosh va shamol bilan integratsiya qiyin|Quyosh va shamol bilan integratsiya oson|Quyosh va shamol bilan integratsiya imkonsiz|Quyosh va shamol bilan integratsiya taqiqlangan"),1],
+["Markazlashmagan tizimning afzalliklaridan biri bo‘lgan «karbon chiqindilari kamayadi» nima anglatadi?",T("CO₂ va boshqa issiqxona gazlari miqdori qisqaradi|CO₂ va boshqa issiqxona gazlari miqdori oshadi|CO₂ va boshqa issiqxona gazlari miqdori o‘zgarishsiz qoladi|CO₂ va boshqa issiqxona gazlari miqdori nolga tushadi"),0],
+["Markazlashmagan tizimning afzalliklaridan biri bo‘lgan «favqulodda holatlarda ishonchli manba» qaysi obyektlarda muhim?",T("Faqat turar-joylarda|Kasalxona, aeroport, harbiy obyektlarda|Faqat qishloq xo‘jaligida|Faqat savdo markazlarida"),1],
+["Zamonaviy dunyoda qayta tiklanuvchi energiya manbalariga bo‘lgan qiziqishning keskin oshishiga asosiy sabab bo‘lmagan omil qaysi?",T("Qazilma yoqilg‘i zaxiralarining cheklanganligi|Iqlim o‘zgarishi muammolarining kuchayishi|Neft va gaz narxlarining barqarorligi va o‘zgarmasligi|An’anaviy energetika tizimlarining ekologik salbiy ta’siri"),2],
+["Quyosh energetikasi texnologiyalariga kirmaydigan yo‘nalish qaysi?",T("Fotovoltaik panellar (PV)|Quyosh kollektorlari|CSP (Concentrated Solar Power)|Geotermal nasoslar"),3],
+["CSP (Concentrated Solar Power) texnologiyasining ishlash prinsipi qanday?",T("Quyosh nurini bevosita elektr energiyasiga aylantiradi|Oynalar yordamida issiqlik yig‘ib turbina aylantiradi|Suv isitish va issiqlik ta’minoti uchun ishlatiladi|Shamol kinetik energiyasini mexanik energiyaga aylantiradi"),1],
+["O‘zbekistonning qaysi hududlari shamol energetikasi uchun qulay hisoblanadi?",T("Toshkent va Samarqand viloyatlari|Qoraqalpog‘iston va Navoiy viloyatlari|Farg‘ona va Andijon viloyatlari|Surxondaryo va Qashqadaryo viloyatlari"),1],
+["Gidroenergetika qanday energiyadan foydalanib elektr energiyasi ishlab chiqaradi?",T("Faqat suv oqimining kinetik energiyasidan|Faqat balandlik farqi energiyasidan|Suv oqimi yoki balandlik farqi energiyasidan|Suv bug‘ining bosim energiyasidan"),2],
+["Markaziy Osiyoda gidroenergetika qanday ahamiyatga ega?",T("Mintaqaviy energetika xavfsizligida muhim rol o‘ynaydi|Faqat qishloq xo‘jaligida sug‘orish uchun ishlatiladi|Asosan eksport qilish maqsadida quriladi|Faqat kichik daryolarda qo‘llaniladi"),0],
+["Geotermal energetika texnologiyalari qaysi manbadan foydalanadi?",T("Quyosh nurlarining yer yuzasiga tushishidan|Yer qa’ridagi issiqlikdan|Okean to‘lqinlarining kinetik energiyasidan|Organik chiqindilarning chirishidan"),1],
+["Geotermal energiyadan elektr va issiqlik qanday olinadi?",T("Faqat issiq suv qatlamlari orqali|Faqat bug‘ orqali|Issiq suv qatlamlari yoki bug‘ orqali|Yer yuzasidagi shamol oqimi orqali"),2],
+["Biomassa energetikasi qaysi xomashyolar asosida ishlab chiqariladi?",T("Faqat yog‘och va go‘ng asosida|Organik chiqindilar, qishloq xo‘jaligi qoldiqlari, yog‘och, go‘ng va maishiy chiqindilar|Faqat maishiy chiqindilar va qishloq xo‘jaligi qoldiqlari|Neft va gaz qoldiqlari asosida"),1],
+["O‘zbekistonda biomassa uchun qaysi soha katta salohiyatga ega?",T("Sanoat chiqindilari|Qishloq xo‘jaligi chiqindilari|O‘rmon xo‘jaligi chiqindilari|Qayta ishlangan plastmassa chiqindilari"),1],
+["Qayta tiklanuvchi energiya texnologiyalarining asosiy afzalliklaridan biri bo‘lmagan qator qaysi?",T("Karbon chiqindilarining pastligi|Energiya xavfsizligini oshirishi|Uzoq muddatli iqtisodiy samaradorlik|Qazilma yoqilg‘iga bo‘lgan qaramlikni oshirishi"),3],
+["Qayta tiklanuvchi energiya texnologiyalari shahar infratuzilmasida keng qo‘llanilmaydigan yo‘nalish qaysi?",T("Tom usti quyosh panellari|Ko‘cha yoritishda quyosh lampalari|Smart microgrid tizimlari|An’anaviy ko‘mir qozonxonalarini kengaytirish"),3],
+["Tashkent kabi yirik shaharlarda qayta tiklanuvchi energiya texnologiyalari qanday natijaga yordam beradi?",T("Energiya xavfsizligini kuchaytirishga|Energiya xavfsizligini zaiflashtirishga|Faqat transport tirbandligini oshirishga|Faqat suv iste’molini kamaytirishga"),0],
+["O‘zbekiston sharoiti uchun ayniqsa istiqbolli bo‘lmagan yo‘nalish qaysi?",T("Quyosh elektr stansiyalari|Shamol stansiyalari|Yirik atom elektr stansiyalarini qurish|Qishloq hududlarida biogaz"),2],
+["O‘zbekiston sharoiti uchun istiqbolli yo‘nalishlar qatoriga kirmaydigan band qaysi?",T("Kichik GESlar|Binolarda tom usti PV tizimlari|Agrovoltaika loyihalari|Dengiz to‘lqinlari elektr stansiyalari"),3],
+["«Shahar texnik yechimlar» atamasi nimani anglatadi?",T("Faqat transport muammolarini hal qilishga qaratilgan tizimlar|Shahar hududlarida energiya, transport, kommunal xo‘jalik, ekologiya va axborot boshqaruvi bilan bog‘liq muammolarni zamonaviy texnologiyalar orqali hal etishga qaratilgan muhandislik va raqamli tizimlar majmui|Faqat ekologik muammolarni hal qilishga qaratilgan tabiiy yechimlar|Faqat raqamli monitoring tizimlari majmui"),1],
+["Shahar sharoitida qo‘llaniladigan texnik yechimlar qaysi konsepsiyalarning amaliy asosi hisoblanadi?",T("«Smart City», «Green City» va «Resilient City»|«Smart City», «Industrial City» va «Mega City»|«Green City», «Historical City» va «Tourist City»|«Resilient City», «Suburban City» va «Rural City»"),0],
+["Shahar sharoitida qo‘llaniladigan texnik yechimlar yo‘nalishlariga kirmaydigan soha qaysi?",T("Energetika tizimlari|Transport infratuzilmasi|Kosmik tadqiqotlar infratuzilmasi|Suv va kanalizatsiya tizimlari"),2],
+["Energetika tizimlari yo‘nalishiga kirmaydigan element qaysi?",T("Elektr tarmoqlari va transformator podstansiyalari|Issiqlik ta’minoti va qayta tiklanuvchi energiya manbalari|Avtomobil yo‘llari va ko‘priklar|Energiya saqlash qurilmalari, Smart Grid va Microgrid tizimlari"),2],
+["Transport infratuzilmasi yo‘nalishiga kirmaydigan element qaysi?",T("Avtomobil yo‘llari, ko‘priklar va jamoat transporti|Metro, velosiped yo‘laklari va piyodalar hududlari|Elektromobillarni quvvatlash stansiyalari|Oqova suvlarni tozalash inshootlari"),3],
+["UN-Habitat transport tizimlarini qanday rivojlantirishni tavsiya qiladi?",T("Faqat shaxsiy avtomobillar sonini oshirish orqali|Energiya samaradorligi va barqaror shahar rivojlanishi bilan bog‘liq holda|Faqat yer osti transportini rivojlantirish orqali|Transport tizimlarini energiya iste’molidan uzish orqali"),1],
+["Suv va kanalizatsiya tizimlari yo‘nalishiga kirmaydigan element qaysi?",T("Suv ta’minoti tarmoqlari va nasos stansiyalari|Suv rezervuarlari va kanalizatsiya tarmoqlari|Oqova suvlarni tozalash inshootlari|Elektromobillarni quvvatlash stansiyalari"),3],
+["Zamonaviy yondashuvlarda suv va kanalizatsiya tizimlariga qanday e’tibor qaratiladi?",T("Faqat ularning qurilish xarajatlarini kamaytirishga|Iqlim o‘zgarishi va favqulodda holatlarga chidamliligini oshirishga|Faqat suv narxini oshirishga|Kanalizatsiya tizimlarini butunlay bekor qilishga"),1],
+["Chiqindilarni boshqarish tizimiga kirmaydigan jarayon qaysi?",T("Chiqindilarni yig‘ish, saralash va tashish|Chiqindilarni qayta ishlash va utilizatsiya qilish|Chiqindidan energiya olish texnologiyalari|Chiqindilarni ko‘chaga tashlashni rag‘batlantirish"),3],
+["Zamonaviy shaharsozlikda chiqindilarni boshqarishda nima muhim ahamiyat kasb etadi?",T("Chiqindilarni faqat yondirish|Chiqindilarni qayta ishlash, ikkilamchi xomashyo sifatida foydalanish hamda chiqindidan energiya olish texnologiyalari|Chiqindilarni faqat poligonlarga to‘plash|Chiqindilarni daryolarga oqizish"),1],
+["Raqamli monitoring va boshqaruv yo‘nalishida qo‘llanilmaydigan texnologiya qaysi?",T("Sensorlar, IoT, GIS, BIM|Big Data va sun’iy intellekt|Digital Twin va markazlashgan boshqaruv platformalari|An’anaviy qog‘oz jurnallari va mexanik hisoblagichlar"),3],
+["Raqamli infratuzilma shahar xizmatlarining qaysi jihatlarini oshirishga xizmat qiladi?",T("Faqat xodimlar sonini ko‘paytirishga|Samaradorligi, monitoringi va boshqaruv sifatini|Faqat qog‘oz sarfini oshirishga|Ma’lumotlarni yashirishga"),1],
+["Ekologik muhofaza tizimlariga kirmaydigan yechim qaysi?",T("Yashil hududlar, yashil tom va fasadlar|Yomg‘ir suvlarini boshqarish va ekologik monitoring|Chiqindilarni kamaytirish va resurslarni qayta ishlatish tizimlari|Atmosfera havosini ifloslantiruvchi sanoat korxonalarini ko‘paytirish"),3],
+["Favqulodda vaziyatlarga chidamli infratuzilma qanday xavf-xatarlar sharoitida shaharning asosiy xizmatlari faoliyatini saqlab qolishga mo‘ljallangan?",T("Faqat iqtisodiy inqirozlar sharoitida|Zilzila, suv toshqini, yong‘in, kuchli shamol, iqlim o‘zgarishi, texnogen avariyalar va energiya ta’minotidagi uzilishlar kabi xavf-xatarlar sharoitida|Faqat transport tirbandliklari sharoitida|Faqat internet uzilishi sharoitida"),1],
+["Favqulodda vaziyatlarga chidamli infratuzilmaga kirmaydigan element qaysi?",T("Seysmik barqaror inshootlar va zaxira energiya manbalari|Mustaqil suv ta’minoti va evakuatsiya yo‘llari|Tezkor monitoring va avariya boshqaruv tizimlari|Faqat yozgi dam olish maskanlari"),3],
+["Shaharlar chidamliligini baholash uchun ko‘rsatkichlar va metodologiyalarni belgilaydigan xalqaro standart qaysi?",T("ISO 9001:2015|ISO 14001:2015|ISO 37123:2019|ISO 45001:2018"),2],
+["BIPV (Building Integrated Photovoltaics) tizimi nima?",T("Bino tomi, fasadi, oynalari yoki boshqa konstruktiv elementlariga integratsiyalashgan holda o‘rnatilishi orqali elektr energiyasi ishlab chiqaruvchi tizim|Bino ichidagi issiqlikni saqlash uchun mo‘ljallangan tizim|Bino devorlarini mustahkamlash uchun ishlatiladigan qurilish materiali|Bino ichidagi suv ta’minoti tizimi"),0],
+["Oddiy quyosh panellaridan farqli ravishda, BIPV tizimlari bir vaqtning o‘zida qanday vazifalarni bajaradi?",T("Faqat elektr energiyasi manbai sifatida|Qurilish materiali, fasad elementi, soyabonga o‘xshash himoya vositasi va elektr energiyasi manbai sifatida|Faqat fasad elementi va qurilish materiali sifatida|Faqat soyabonga o‘xshash himoya vositasi sifatida"),1],
+["BIST (Building Integrated Solar Thermal) tizimi nima?",T("Bino tarkibiga integratsiyalashgan quyosh issiqlik tizimi bo‘lib, quyosh energiyasi yordamida issiq suv yoki isitish energiyasi ishlab chiqaradi|Bino tarkibiga integratsiyalashgan shamol energiyasi tizimi|Bino tarkibiga integratsiyalashgan biomassa yoqish tizimi|Bino tarkibiga integratsiyalashgan geotermal nasos tizimi"),0],
+["BIST tizimlarida quyosh kollektorlari qayerga o‘rnatiladi?",T("Faqat yer ostiga|Bino tomi yoki fasadiga|Faqat ko‘cha yoniga|Faqat suv omborlariga"),1],
+["BIPV va BIST o‘rtasidagi farqlar jadvaliga ko‘ra, BIPV ning asosiy mahsuloti nima?",T("Issiqlik energiyasi|Elektr energiyasi|Mexanik energiya|Kimyoviy energiya"),1],
+["BIPV va BIST o‘rtasidagi farqlar jadvaliga ko‘ra, BIST ning asosiy mahsuloti nima?",T("Elektr energiyasi|Mexanik energiya|Issiqlik energiyasi|Kimyoviy energiya"),2],
+["BIPV va BIST o‘rtasidagi farqlar jadvaliga ko‘ra, BIPV ning asosiy texnologiyasi nima?",T("Quyosh kollektor|Fotovoltaik modul|Shamol turbinalari|Geotermal nasos"),1],
+["BIPV va BIST o‘rtasidagi farqlar jadvaliga ko‘ra, BIST ning asosiy texnologiyasi nima?",T("Fotovoltaik modul|Shamol generatori|Quyosh kollektor|Biomassa qozoni"),2],
+["BIPV va BIST o‘rtasidagi farqlar jadvaliga ko‘ra, BIPV ning o‘rnatish joyi qayer?",T("Faqat yer|Tom, fasad, oyna|Faqat tom|Faqat fasad"),1],
+["BIPV va BIST o‘rtasidagi farqlar jadvaliga ko‘ra, BIST ning o‘rnatish joyi qayer?",T("Tom, fasad, oyna|Tom, fasad|Faqat oyna|Faqat yer"),1],
+["BIPV va BIST o‘rtasidagi farqlar jadvaliga ko‘ra, BIPV ning foydalanish sohasi nima?",T("Suv isitish / isitish|Elektr jihozlar|Mexanik harakatlantirish|Kimyoviy jarayonlar"),1],
+["BIPV va BIST o‘rtasidagi farqlar jadvaliga ko‘ra, BIST ning foydalanish sohasi nima?",T("Elektr jihozlar|Suv isitish / isitish|Mexanik harakatlantirish|Kimyoviy jarayonlar"),1],
+["BIPV va BIST o‘rtasidagi farqlar jadvaliga ko‘ra, BIPV ning tarmoqqa ulanishi qanday?",T("Ha|Odatda yo‘q|Faqat qishda|Faqat yozda"),0],
+["BIPV va BIST o‘rtasidagi farqlar jadvaliga ko‘ra, BIST ning tarmoqqa ulanishi qanday?",T("Ha|Odatda yo‘q|Majburiy|Faqat kechasi"),1],
+["BIPV va BIST tizimlari zamonaviy binolarni qanday holatga aylantiruvchi innovatsion texnologiyalardir?",T("Energiya iste’molchidan energiya ishlab chiqaruvchiga|Energiya ishlab chiqaruvchidan energiya iste’molchisiga|Faqat energiya saqlovchiga|Faqat energiya tarqatuvchiga"),0],
+["BIPV va BIST tizimlari qanday natijalarni ta’minlaydi?",T("Elektr va issiqlik xarajatlarini oshiradi, ekologik barqarorlikni pasaytiradi|Elektr va issiqlik xarajatlarini kamaytiradi, ekologik barqarorlikni oshiradi va shahar hududlarda resurslardan samarali foydalanishni ta’minlaydi|Faqat qurilish xarajatlarini oshiradi|Faqat energiya yo‘qotishlarini oshiradi"),1],
+["Quyosh energetikasi texnologiyalariga kiruvchi, quyosh nurini bevosita elektr energiyasiga aylantiradigan texnologiya qaysi?",T("Quyosh kollektorlari|CSP (Concentrated Solar Power)|Fotovoltaik panellar (PV)|Geotermal energetika"),2],
+["Quyosh energetikasi texnologiyalariga kiruvchi, suv isitish va issiqlik ta’minoti uchun ishlatiladigan texnologiya qaysi?",T("Fotovoltaik panellar (PV)|Quyosh kollektorlari|CSP (Concentrated Solar Power)|Shamol energetikasi"),1],
+["Shahar sharoitida texnik yechimlar shaharlarning qaysi jihatlariga muhim omil hisoblanadi?",T("Faqat iqtisodiy samaradorligiga|Faqat ekologik xavfsizligiga|Iqtisodiy samaradorligi, ekologik xavfsizligi va yashash sifati uchun|Faqat yashash sifatiga"),2],
+["Shahar sharoitida qo‘llaniladigan texnik yechimlar yo‘nalishlaridan «Energetika tizimlari» nima bilan ta’minlashga xizmat qiladi?",T("Faqat suv bilan|Shahar hududidagi turar joylar, jamoat binolari, sanoat va boshqa obyektlarni elektr hamda issiqlik energiyasi bilan|Faqat axborot bilan|Faqat transport bilan"),1],
+["«Smart City», «Green City» va «Resilient City» konsepsiyalarining amaliy asosi nima hisoblanadi?",T("An’anaviy qurilish usullari|Shahar sharoitida qo‘llaniladigan texnik yechimlar|Faqat qog‘ozboshliq tizimlari|Faqat qishloq xo‘jaligi texnologiyalari"),1],
+["Transport infratuzilmasi yo‘nalishiga kiruvchi, aholi va yuklarning shahar hududida xavfsiz, tez va samarali harakatlanishini ta’minlovchi inshootlarga nima kirmaydi?",T("Avtomobil yo‘llari va ko‘priklar|Jamoat transporti va metro|Velosiped yo‘laklari va piyodalar hududlari|Oqova suvlarni tozalash inshootlari"),3],
+["Suv va kanalizatsiya tizimlari nima bilan ta’minlaydi?",T("Faqat ichimlik suvi bilan|Aholini sifatli ichimlik suvi bilan ta’minlash, oqova suvlarni yig‘ish, uzatish, tozalash va xavfsiz qayta foydalanish yoki chiqarib yuborishni|Faqat sug‘orish suvi bilan|Faqat sanoat suvi bilan"),1],
+["Chiqindilarni boshqarish tizimi nima bilan shug‘ullanadi?",T("Faqat chiqindilarni yig‘ish bilan|Shaharda hosil bo‘ladigan maishiy, qurilish, sanoat va boshqa chiqindilarni yig‘ish, saralash, tashish, qayta ishlash, utilizatsiya qilish va xavfsiz joylashtirishga|Faqat chiqindilarni yondirish bilan|Faqat chiqindilarni daryoga oqizish bilan"),1],
+["Raqamli monitoring va boshqaruv yo‘nalishi shahar infratuzilmasining qaysi jarayonlarini real vaqt rejimida kuzatishga xizmat qiladi?",T("Faqat transport harakatini|Holati va ishlash jarayonlarini, ma’lumotlarni yig‘ish, tahlil qilish va boshqarishga|Faqat ob-havo holatini|Faqat aholi sonini"),1],
+["Ekologik muhofaza tizimlari nima maqsadida yaratilgan?",T("Shahar muhitining ekologik sifatini yaxshilash, atmosfera havosi, suv va tuproq ifloslanishini kamaytirish hamda tabiiy resurslardan oqilona foydalanishga|Shahar muhitining ifloslanishini oshirishga|Tabiiy resurslardan cheksiz foydalanishga|Yashil hududlarni qisqartirishga"),0],
+["Favqulodda vaziyatlarga chidamli infratuzilma nima uchun mo‘ljallangan?",T("Faqat iqtisodiy foyda olish uchun|Xavf-xatarlar sharoitida shaharning asosiy xizmatlari faoliyatini saqlab qolishga|Faqat yangi binolar qurish uchun|Faqat transport tizimini kengaytirish uchun"),1],
+["ISO 37123:2019 standarti nima uchun mo‘ljallangan?",T("Shaharlar chidamliligini baholash uchun ko‘rsatkichlar va metodologiyalarni belgilash uchun|Faqat qurilish materiallarini sertifikatlash uchun|Faqat oziq-ovqat xavfsizligi uchun|Faqat transport vositalarini ro‘yxatga olish uchun"),0],
+["BIPV tizimlari qanday konsepsiyalarning muhim elementi hisoblanadi?",T("«Yashil bino», «net zero building» va «smart building»|«An’anaviy bino», «qadimiy bino» va «tarixiy bino»|«Sanoat binosi», «ombor binosi» va «garaj»|«Vaqtinchalik bino», «ko‘chma bino» va «konteyner»"),0],
+["BIST tizimlarida issiqlik qanday foydalaniladi?",T("Issiqlik almashinuv tizimi orqali|To‘g‘ridan-to‘g‘ri elektr tokiga aylantirib|Mexanik harakatga aylantirib|Kimyoviy reaksiya orqali"),0],
+["BIPV va BIST tizimlari qaysi sohalarda rivojlanmoqda?",T("Faqat qishloq joylarda|Zamonaviy shaharsozlik va arxitektura tizimida|Faqat sanoat zonalarida|Faqat dengiz bo‘yida"),1],
+["Quyosh, shamol, gidro, geotermal va biomassa texnologiyalari kelajak energetikasining qanday yo‘nalishlari hisoblanadi?",T("Ikkinchi darajali yo‘nalishlari|Asosiy yo‘nalishlari|Vaqtinchalik yo‘nalishlari|Tarixiy yo‘nalishlari"),1],
+["Qayta tiklanuvchi energiya texnologiyalari qanday natijalarni ta’minlaydi?",T("Karbon chiqindilarini oshiradi, energiya xavfsizligini pasaytiradi|Karbon chiqindilarini kamaytiradi, energiya xavfsizligini oshiradi va iqtisodiy diversifikatsiyani ta’minlaydi|Faqat energiya narxini oshiradi|Faqat ish o‘rinlarini qisqartiradi"),1],
+["O‘zbekiston uchun quyosh, shamol va biomassa texnologiyalarini rivojlantirish qanday ahamiyatga ega?",T("Hech qanday ahamiyatga ega emas|Strategik ahamiyatga ega|Faqat nazariy ahamiyatga ega|Faqat tarixiy ahamiyatga ega"),1],
+["Shahar sharoitida texnik yechimlar deganda nima tushuniladi?",T("Faqat muhandislik tizimlari|Faqat raqamli tizimlar|Muhandislik va raqamli tizimlar majmui|Faqat qurilish materiallari"),2],
+["Transport infratuzilmasi qanday harakatlanishni ta’minlaydi?",T("Faqat yuklarning xavfsiz harakatlanishini|Aholi va yuklarning shahar hududida xavfsiz, tez va samarali harakatlanishini|Faqat piyodalarning harakatlanishini|Faqat velosipedlarning harakatlanishini"),1],
+["Suv va kanalizatsiya tizimlarida zamonaviy yondashuvlarda nima muhim?",T("Faqat suv narxini oshirish|Iqlim o‘zgarishi va favqulodda holatlarga chidamliligini oshirish|Faqat nasoslarni ko‘paytirish|Faqat quvurlarni qisqartirish"),1],
+["Chiqindilarni boshqarishda zamonaviy shaharsozlikda nima muhim ahamiyat kasb etadi?",T("Chiqindilarni faqat ko‘mish|Chiqindilarni qayta ishlash, ikkilamchi xomashyo sifatida foydalanish hamda chiqindidan energiya olish texnologiyalari|Chiqindilarni faqat yondirish|Chiqindilarni faqat eksport qilish"),1],
+["Raqamli monitoring va boshqaruvda qaysi texnologiyalardan foydalaniladi?",T("Faqat qog‘oz va ruchka|Sensorlar, IoT, GIS, BIM, Big Data, sun’iy intellekt, Digital Twin va markazlashgan boshqaruv platformalari|Faqat telefon qo‘ng‘iroqlari|Faqat radioaloqa"),1],
+["Raqamli infratuzilma nima uchun xizmat qiladi?",T("Shahar xizmatlarining samaradorligi, monitoringi va boshqaruv sifatini oshirishga|Shahar xizmatlarining sekinlashishiga|Ma’lumotlarni yo‘qotishga|Xodimlar sonini ko‘paytirishga"),0],
+["Ekologik muhofaza tizimlariga nima kiradi?",T("Yashil hududlar, yashil tom va fasadlar, yomg‘ir suvlarini boshqarish, ekologik monitoring, chiqindilarni kamaytirish va resurslarni qayta ishlatish tizimlari|Faqat yashil hududlar|Faqat yomg‘ir suvlarini boshqarish|Faqat ekologik monitoring"),0],
+["Favqulodda vaziyatlarga chidamli infratuzilmaga nima kiradi?",T("Seysmik barqaror inshootlar, zaxira energiya manbalari, mustaqil suv ta’minoti, evakuatsiya yo‘llari, tezkor monitoring va avariya boshqaruv tizimlari|Faqat seysmik barqaror inshootlar|Faqat zaxira energiya manbalari|Faqat evakuatsiya yo‘llari"),0],
+["ISO 37123:2019 standarti qaysi soha uchun mo‘ljallangan?",T("Shaharlar chidamliligini baholash uchun|Oziq-ovqat xavfsizligi uchun|Transport vositalari xavfsizligi uchun|Qurilish materiallari sifati uchun"),0],
+["BIPV tizimi nima orqali elektr energiyasi ishlab chiqaradi?",T("Quyosh panellarining bino tomi, fasadi, oynalari yoki boshqa konstruktiv elementlariga integratsiyalashgan holda o‘rnatilishi orqali|Faqat yer ustiga o‘rnatilgan panellar orqali|Faqat shamol energiyasi orqali|Faqat biomassa orqali"),0],
+["BIPV tizimlari oddiy quyosh panellaridan qanday farq qiladi?",T("Bir vaqtning o‘zida qurilish materiali, fasad elementi, soyabonga o‘xshash himoya vositasi va elektr energiyasi manbai sifatida xizmat qiladi|Faqat elektr energiyasi manbai sifatida xizmat qiladi|Faqat qurilish materiali sifatida xizmat qiladi|Faqat fasad elementi sifatida xizmat qiladi"),0],
+["BIST tizimi nima ishlab chiqaradi?",T("Issiq suv yoki isitish energiyasi|Faqat elektr energiyasi|Faqat mexanik energiya|Faqat kimyoviy energiya"),0],
+["BIST tizimlarida quyosh kollektorlari qayerga o‘rnatiladi?",T("Bino tomi yoki fasadiga|Faqat yer ostiga|Faqat ko‘cha yoniga|Faqat suv omborlariga"),0],
+["BIPV va BIST o‘rtasidagi farqlar jadvaliga ko‘ra, BIPV ning asosiy texnologiyasi nima?",T("Fotovoltaik modul|Quyosh kollektor|Shamol turbinalari|Geotermal nasos"),0],
+["BIPV va BIST o‘rtasidagi farqlar jadvaliga ko‘ra, BIST ning asosiy texnologiyasi nima?",T("Fotovoltaik modul|Quyosh kollektor|Shamol turbinalari|Geotermal nasos"),1],
+["BIPV va BIST o‘rtasidagi farqlar jadvaliga ko‘ra, BIPV ning o‘rnatish joyi qayer?",T("Tom, fasad, oyna|Faqat tom|Faqat fasad|Faqat oyna"),0],
+["BIPV va BIST o‘rtasidagi farqlar jadvaliga ko‘ra, BIST ning o‘rnatish joyi qayer?",T("Tom, fasad, oyna|Tom, fasad|Faqat oyna|Faqat yer"),1],
+["BIPV va BIST o‘rtasidagi farqlar jadvaliga ko‘ra, BIPV ning foydalanish sohasi nima?",T("Elektr jihozlar|Suv isitish / isitish|Mexanik harakatlantirish|Kimyoviy jarayonlar"),0],
+["BIPV va BIST o‘rtasidagi farqlar jadvaliga ko‘ra, BIST ning foydalanish sohasi nima?",T("Elektr jihozlar|Suv isitish / isitish|Mexanik harakatlantirish|Kimyoviy jarayonlar"),1],
+["BIPV va BIST o‘rtasidagi farqlar jadvaliga ko‘ra, BIPV ning tarmoqqa ulanishi qanday?",T("Ha|Odatda yo‘q|Faqat qishda|Faqat yozda"),0],
+["BIPV va BIST o‘rtasidagi farqlar jadvaliga ko‘ra, BIST ning tarmoqqa ulanishi qanday?",T("Ha|Odatda yo‘q|Majburiy|Faqat kechasi"),1],
+["BIPV va BIST tizimlari zamonaviy binolarni qanday holatga aylantiruvchi innovatsion texnologiyalardir?",T("Energiya iste’molchidan energiya ishlab chiqaruvchiga|Energiya ishlab chiqaruvchidan energiya iste’molchisiga|Faqat energiya saqlovchiga|Faqat energiya tarqatuvchiga"),0],
+["BIPV va BIST tizimlari qanday natijalarni ta’minlaydi?",T("Elektr va issiqlik xarajatlarini kamaytiradi, ekologik barqarorlikni oshiradi va shahar hududlarda resurslardan samarali foydalanishni ta’minlaydi|Elektr va issiqlik xarajatlarini oshiradi, ekologik barqarorlikni pasaytiradi|Faqat qurilish xarajatlarini oshiradi|Faqat energiya yo‘qotishlarini oshiradi"),0],
+["Shahar sharoitida texnik yechimlar shaharlarning qaysi jihatlariga muhim omil hisoblanadi?",T("Iqtisodiy samaradorligi, ekologik xavfsizligi va yashash sifati uchun|Faqat iqtisodiy samaradorligiga|Faqat ekologik xavfsizligiga|Faqat yashash sifatiga"),0],
+["«Smart City», «Green City» va «Resilient City» konsepsiyalarining amaliy asosi nima hisoblanadi?",T("Shahar sharoitida qo‘llaniladigan texnik yechimlar|An’anaviy qurilish usullari|Faqat qog‘ozboshliq tizimlari|Faqat qishloq xo‘jaligi texnologiyalari"),0],
+["Transport infratuzilmasi yo‘nalishiga kiruvchi, aholi va yuklarning shahar hududida xavfsiz, tez va samarali harakatlanishini ta’minlovchi inshootlarga nima kirmaydi?",T("Oqova suvlarni tozalash inshootlari|Avtomobil yo‘llari va ko‘priklar|Jamoat transporti va metro|Velosiped yo‘laklari va piyodalar hududlari"),0],
+["Suv va kanalizatsiya tizimlari nima bilan ta’minlaydi?",T("Aholini sifatli ichimlik suvi bilan ta’minlash, oqova suvlarni yig‘ish, uzatish, tozalash va xavfsiz qayta foydalanish yoki chiqarib yuborishni|Faqat ichimlik suvi bilan|Faqat sug‘orish suvi bilan|Faqat sanoat suvi bilan"),0],
+["Chiqindilarni boshqarish tizimi nima bilan shug‘ullanadi?",T("Shaharda hosil bo‘ladigan maishiy, qurilish, sanoat va boshqa chiqindilarni yig‘ish, saralash, tashish, qayta ishlash, utilizatsiya qilish va xavfsiz joylashtirishga|Faqat chiqindilarni yig‘ish bilan|Faqat chiqindilarni yondirish bilan|Faqat chiqindilarni daryoga oqizish bilan"),0],
+["Raqamli monitoring va boshqaruv yo‘nalishi shahar infratuzilmasining qaysi jarayonlarini real vaqt rejimida kuzatishga xizmat qiladi?",T("Holati va ishlash jarayonlarini, ma’lumotlarni yig‘ish, tahlil qilish va boshqarishga|Faqat transport harakatini|Faqat ob-havo holatini|Faqat aholi sonini"),0],
+["Ekologik muhofaza tizimlari nima maqsadida yaratilgan?",T("Shahar muhitining ekologik sifatini yaxshilash, atmosfera havosi, suv va tuproq ifloslanishini kamaytirish hamda tabiiy resurslardan oqilona foydalanishga|Shahar muhitining ifloslanishini oshirishga|Tabiiy resurslardan cheksiz foydalanishga|Yashil hududlarni qisqartirishga"),0],
+["Favqulodda vaziyatlarga chidamli infratuzilma nima uchun mo‘ljallangan?",T("Xavf-xatarlar sharoitida shaharning asosiy xizmatlari faoliyatini saqlab qolishga|Faqat iqtisodiy foyda olish uchun|Faqat yangi binolar qurish uchun|Faqat transport tizimini kengaytirish uchun"),0],
+["ISO 37123:2019 standarti nima uchun mo‘ljallangan?",T("Shaharlar chidamliligini baholash uchun ko‘rsatkichlar va metodologiyalarni belgilash uchun|Faqat qurilish materiallarini sertifikatlash uchun|Faqat oziq-ovqat xavfsizligi uchun|Faqat transport vositalarini ro‘yxatga olish uchun"),0],
+["BIPV tizimlari qanday konsepsiyalarning muhim elementi hisoblanadi?",T("«Yashil bino», «net zero building» va «smart building»|«An’anaviy bino», «qadimiy bino» va «tarixiy bino»|«Sanoat binosi», «ombor binosi» va «garaj»|«Vaqtinchalik bino», «ko‘chma bino» va «konteyner»"),0],
+["BIST tizimlarida issiqlik qanday foydalaniladi?",T("Issiqlik almashinuv tizimi orqali|To‘g‘ridan-to‘g‘ri elektr tokiga aylantirib|Mexanik harakatga aylantirib|Kimyoviy reaksiya orqali"),0],
+["BIPV va BIST tizimlari qaysi sohalarda rivojlanmoqda?",T("Zamonaviy shaharsozlik va arxitektura tizimida|Faqat qishloq joylarda|Faqat sanoat zonalarida|Faqat dengiz bo‘yida"),0],
+["Quyosh fotoelektrik modullari (PV) qanday qurilmalar hisoblanadi?",T("Quyosh nurlarini to‘g‘ridan-to‘g‘ri issiqlik energiyasiga aylantiruvchi yarimo‘tkazgich qurilmalar|Quyosh nurlarini to‘g‘ridan-to‘g‘ri elektr energiyasiga aylantiruvchi yarimo‘tkazgich qurilmalar|Quyosh nurlarini mexanik energiyaga aylantiruvchi yarimo‘tkazgich qurilmalar|Quyosh nurlarini kimyoviy energiyaga aylantiruvchi yarimo‘tkazgich qurilmalar"),1],
+["Quyosh fotoelektrik modullarining fizik jarayoni qanday ketma-ketlikda amalga oshiriladi?",T("Quyosh nuri yarimo‘tkazgich materialga tushadi → doimiy tok (DC) hosil bo‘ladi → elektronlar harakatga keladi → inverter yordamida o‘zgaruvchan tokka (AC) aylantiriladi|Quyosh nuri yarimo‘tkazgich materialga tushadi → elektronlar harakatga keladi → doimiy tok (DC) hosil bo‘ladi → inverter yordamida o‘zgaruvchan tokka (AC) aylantiriladi|Quyosh nuri yarimo‘tkazgich materialga tushadi → inverter yordamida o‘zgaruvchan tokka (AC) aylantiriladi → elektronlar harakatga keladi → doimiy tok (DC) hosil bo‘ladi|Quyosh nuri yarimo‘tkazgich materialga tushadi → elektronlar harakatga keladi → o‘zgaruvchan tok (AC) hosil bo‘ladi → inverter yordamida doimiy tokka (DC) aylantiriladi"),1],
+["Monokristalli kremniyli (Monocrystalline Silicon) modullarning asosiy xususiyati qaysi qatorda to‘g‘ri ko‘rsatilgan?",T("Bir nechta kremniy kristallaridan tayyorlanadi, ishlab chiqarish xarajati pastroq|Yuqori samaradorlikka ega, bitta kristalli kremniydan ishlab chiqariladi, turar-joy tomlari va BIPV tizimlarida keng qo‘llaniladi|Fotoaktiv material juda yupqa qatlam shaklida substratga yotqiziladi, egiluvchan bo‘lishi mumkin|Modulning old va orqa tomonlari orqali quyosh nurlanishidan foydalanadi"),1],
+["Polikristalli kremniyli (Polycrystalline Silicon) modullarning monokristalli modullarga nisbatan asosiy farqi nima?",T("Samaradorligi odatda monokristalli modullardan biroz past va ishlab chiqarish xarajati pastroq|Samaradorligi monokristalli modullardan ancha yuqori va narxi qimmatroq|Faqat maxsus arxitektura yechimlarida qo‘llaniladi|Dastlabki degradatsiyasi sezilarli bo‘lishi mumkin"),0],
+["Yupqa qatlamli (Thin-Film) modullarning keng tarqalgan texnologiyalariga qaysilar kiradi?",T("TOPCon, HJT va IBC|CdTe, CIGS va amorf kremniy (a-Si)|Mono-Si va Multi-Si|Bifacial c-Si va amorf kremniy"),1],
+["Bifacial (ikki tomonlama) modullarning ishlash prinsipi nima?",T("Modulning faqat old tomoni orqali quyosh nurlanishidan foydalanadi|Modulning old va orqa tomonlari orqali quyosh nurlanishidan foydalanadi va orqa tomondan qaytgan (albedo) nurlanishni ham elektr energiyasiga aylantiradi|Modulning faqat orqa tomoni orqali quyosh nurlanishidan foydalanadi|Modul quyosh nurlarini faqat yon tomonlaridan qabul qiladi"),1],
+["Yuqori samaradorlikdagi zamonaviy kristalli texnologiyalarga qaysilar kiradi?",T("CdTe, CIGS va a-Si|TOPCon, HJT (Heterojunction) va IBC|Mono-Si va Multi-Si|Bifacial va amorf kremniy"),1],
+["2-jadvalga ko‘ra, Monokristalli Si (Mono-Si) modullarining odatdagi samaradorligi qancha?",T("16–20%|20–24,5%|21–25%|22–25%"),1],
+["Polikristalli Si (Multi-Si) modullarining kutiladigan ekspluatatsiya davri qancha?",T("15–25 yil|20–30 yil|25–35 yil|30–40 yil"),1],
+["Thin-Film CdTe modullarining narx darajasi qanday baholanadi?",T("Past|O‘rta|O‘rta–yuqori|Yuqori"),1],
+["Amorf kremniy (a-Si) modullarining odatdagi samaradorligi qancha?",T("6–12%|15–19%|17–20%|20–24,5%"),0],
+["Bifacial c-Si modullarining degradatsiya xususiyati nimaga bog‘liq?",T("Asosiy cell texnologiyasiga bog‘liq|Ishlab chiqaruvchi va konstruksiyaga bog‘liq|Texnologiya va modul konstruksiyasiga bog‘liq|UV/LID/LeTID kabi omillarga bog‘liq"),0],
+["TOPCon modullarining odatdagi samaradorligi qancha?",T("20–24,5%|21–25%|22–25%|17–20%"),1],
+["HJT modullarining kutiladigan ekspluatatsiya davri qancha?",T("15–25 yil|20–30 yil|25–35 yil|30–40 yil"),2],
+["IBC modullarining narx darajasi qanday?",T("O‘rta|O‘rta–yuqori|Yuqori|Juda yuqori"),3],
+["Quyosh elektr tizimi tarkibiga kirmaydigan element qaysi?",T("PV modullar va inverter|Montaj konstruksiyasi va akkumulyator|Dizel generator va ko‘mir qozoni|Kabel, himoya uskunalari va monitoring tizimi"),2],
+["Inverterning asosiy vazifasi nima?",T("PV modullar ishlab chiqargan doimiy tokni (DC) o‘zgaruvchan tokka (AC) aylantiradi va elektr tarmog‘iga moslashtiradi|PV modullarni tom, fasad yoki yerga mustahkam va kerakli yo‘nalishda o‘rnatishni ta’minlaydi|Ishlab chiqarilgan elektr energiyasining ortiqcha qismini saqlaydi|Tizimni qisqa tutashuv, ortiqcha tok va kuchlanish oshishidan himoya qiladi"),0],
+["Montaj konstruksiyasining asosiy vazifasi nima?",T("PV modullarni tom, fasad yoki yerga mustahkam va kerakli yo‘nalishda o‘rnatishni ta’minlaydi|PV modullar ishlab chiqargan doimiy tokni (DC) o‘zgaruvchan tokka (AC) aylantiradi|Ishlab chiqarilgan, iste’mol qilingan va tarmoqqa uzatilgan elektr energiyasini hisobga oladi|PV tizimining ishlashi va ishlab chiqarayotgan quvvatini kuzatish imkonini beradi"),0],
+["Akkumulyatorning PV tizimidagi asosiy vazifasi nima?",T("Elektr energiyasini uzatadi hamda tizimni qisqa tutashuvdan himoya qiladi|Ishlab chiqarilgan elektr energiyasining ortiqcha qismini saqlaydi va quyosh energiyasi yetarli bo‘lmagan paytda foydalanish imkonini beradi|PV modullar ishlab chiqargan doimiy tokni (DC) o‘zgaruvchan tokka (AC) aylantiradi|PV modullarni kerakli yo‘nalishda o‘rnatishni ta’minlaydi"),1],
+["Kabel va himoya uskunalari tizimni qanday xavflardan himoya qiladi?",T("Faqat qisqa tutashuvdan|Faqat ortiqcha tokdan|Qisqa tutashuv, ortiqcha tok, kuchlanish oshishi va boshqa elektr xavflaridan|Faqat kuchlanish oshishidan"),2],
+["Monitoring tizimi qanday imkoniyatlarni beradi?",T("PV tizimining ishlashi, ishlab chiqarayotgan quvvati, energiya miqdori va nosozliklarini kuzatish imkonini beradi|Ishlab chiqarilgan, iste’mol qilingan va tarmoqqa uzatilgan elektr energiyasini hisobga oladi|PV modullarni kerakli yo‘nalishda o‘rnatishni ta’minlaydi|Doimiy tokni o‘zgaruvchan tokka aylantiradi"),0],
+["Hisoblagich nima uchun ishlatiladi?",T("PV tizimining ishlashi va nosozliklarini kuzatish uchun|Ishlab chiqarilgan, iste’mol qilingan va tarmoqqa uzatilgan elektr energiyasini hisobga olish uchun|Elektr energiyasining ortiqcha qismini saqlash uchun|Tizimni qisqa tutashuvdan himoya qilish uchun"),1],
+["PV tizimining ishlash samaradorligiga ta’sir etuvchi asosiy omillarga kirmaydigan qator qaysi?",T("Quyosh radiatsiyasi darajasi, panelning yo‘nalishi va qiyaligi|Havo harorati, changlanish va soyalanish|Invertorning sifati va texnik xizmat ko‘rsatish|Oy fazalarining o‘zgarishi va yulduzlarning joylashuvi"),3],
+["PV modullari shaharlarda qaysi obyektlarda keng qo‘llanilmaydi?",T("Turar-joy binolari tomi va biznes markazlarda|Savdo markazlari tomi va ko‘cha yoritish ustunlarida|Avtoturargoh soyabonlari va davlat binolarida|An’anaviy ko‘mir qozonxonalarida"),3],
+["PV modullari qaysi xususiyatlari bilan ajralib turadi?",T("Ekologik tozaligi, ekspluatatsiya xarajatlarining pastligi va markazlashmagan energiya tizimlariga mosligi|Ekologik ifloslanishi, ekspluatatsiya xarajatlarining yuqoriligi va markazlashgan tizimlarga mosligi|Faqat yirik elektr stansiyalarida qo‘llanilishi va yuqori xarajatli bo‘lishi|Faqat qishloq joylarda qo‘llanilishi va past samaradorlikka ega bo‘lishi"),0],
+["Quyosh issiqlik kollektorining ishlash prinsipi qanday ketma-ketlikda amalga oshiriladi?",T("Quyosh nuri absorber yuzaga tushadi → absorber qiziydi → issiqlik quvur ichidagi suv yoki antifrizga uzatiladi → qizigan suyuqlik bakka yoki isitish tizimiga yuboriladi|Quyosh nuri to‘g‘ridan-to‘g‘ri elektr tokiga aylanadi → inverter orqali o‘zgaruvchan tokka o‘tadi → tarmoqqa uzatiladi|Shamol kinetik energiyasi parraklarni aylantiradi → generator mexanik energiyani elektr energiyasiga aylantiradi|Suv oqimi gidroturbinani aylantiradi → turbina generatorni harakatga keltiradi"),0],
+["Yassi plastinali kollektorlar nimalardan iborat?",T("Shisha vakuum trubalar ichida issiqlik yo‘qotishlari kamaytirilgan tizim|Absorber plastina, shisha qoplama va issiqlik izolyatsiyasidan iborat|Quyosh nurlarini oynalar yoki reflektorlar yordamida bir nuqtaga jamlaydigan tizim|Faqat metall quvurlar va nasoslardan iborat"),1],
+["Vakuum quvurli kollektorlarning asosiy xususiyati nima?",T("Eng keng tarqalgan tur bo‘lib, arzon narxga ega|Shisha vakuum trubalar ichida issiqlik yo‘qotishlari kamaytirilgan tizimdir|Quyosh nurlarini bir nuqtaga jamlab, yuqori harorat hosil qiladi|Faqat issiq iqlimli hududlarda ishlatiladi"),1],
+["Konsentratsiyalovchi kollektorlar quyosh nurlarini qanday jamlaydi?",T("Absorber plastina va shisha qoplama orqali|Oynalar yoki reflektorlar yordamida bir nuqtaga jamlaydi|Vakuum trubalar ichida saqlaydi|Suv oqimi orqali tarqatadi"),1],
+["Yassi plastinali kollektorlarning samaradorligi va narxi qanday baholanadi?",T("Samaradorligi o‘rta, narxi o‘rta|Samaradorligi yuqori, narxi yuqori|Samaradorligi juda yuqori, narxi yuqori|Samaradorligi past, narxi past"),0],
+["Vakuum quvurli kollektorlarning qo‘llanish sohasi qaysi?",T("Faqat turar-joy binolarida issiq suv ta’minoti|Issiq suv tayyorlash, binolarni isitish, qishloq xo‘jaligi va issiqxonalar, shuningdek sovuq iqlimli hududlarda issiqlik ta’minoti|Sanoat korxonalari, elektr energiyasi ishlab chiqarish, bug‘ hosil qilish|Faqat yozgi davrda suv isitish uchun"),1],
+["Konsentratsiyalovchi kollektorlarning qo‘llanish sohasi qaysi?",T("Turar-joy binolari, mehmonxonalar, maktablar|Issiq suv tayyorlash va qishloq xo‘jaligi|Sanoat korxonalari, elektr energiyasi ishlab chiqarish, bug‘ hosil qilish va yuqori harorat talab qiluvchi texnologik jarayonlar|Faqat uy sharoitida issiq suv ta’minoti"),2],
+["Quyosh issiqlik kollektorlarini ishlab chiqarish va ulardan foydalanish bo‘yicha dunyoda yetakchi mamlakat qaysi?",T("Germaniya|Turkiya|Xitoy|Yaponiya"),2],
+["Germaniyada quyosh issiqlik kollektorlari qanday qo‘llaniladi?",T("Asosan xonadonlarning tom qismiga o‘rnatilgan holda issiq suv ta’minotida|Turar-joy binolarining issiq suv ta’minoti va isitish tizimlari, jumladan, qozon uskunalari bilan integratsiyalashgan holda|Faqat sanoat korxonalarida bug‘ hosil qilish uchun|Faqat issiqxona xo‘jaligida"),1],
+["Turkiyada quyosh issiqlik kollektorlari asosan qayerga o‘rnatiladi?",T("Sanoat korxonalarining fasadlariga|Xonadonlarning tom qismiga o‘rnatilgan holda issiq suv ta’minotida|Faqat davlat binolarining tomlariga|Faqat yer ustiga maxsus konstruksiyalarga"),1],
+["Kichik shamol turbinalari qanday energiyani elektr energiyasiga aylantiradi?",T("Quyosh nurlanishining kinetik energiyasini|Shamol oqimining kinetik energiyasini mexanik energiyaga, undan keyin esa generator yordamida elektr energiyasiga|Suv oqimining potensial energiyasini|Yer qa’ridagi issiqlik energiyasini"),1],
+["Kichik shamol turbinalari qaysi obyektlarda qo‘llanilishi mumkin?",T("Faqat yirik sanoat zonalarida|Alohida turar-joy binolari, fermer xo‘jaliklari, kichik korxonalar, telekommunikatsiya obyektlari va boshqa mahalliy iste’molchilarda|Faqat yirik shahar markazlarida|Faqat dengiz bo‘yidagi yirik stansiyalarda"),1],
+["Kichik shamol turbinalarining quyosh fotoelektrik tizimlari bilan birgalikda qo‘llanilishi qanday tizimlarni shakllantiradi?",T("Markazlashgan energiya tizimlarini|Gibrid qayta tiklanuvchi energiya tizimlarini|Faqat an’anaviy energiya tizimlarini|Faqat issiqlik ta’minoti tizimlarini"),1],
+["Kichik shamol turbinalarining shahar sharoitida foydalanish samaradorligi qaysi omillarga bevosita bog‘liq?",T("Faqat shamol tezligi va shamol yo‘nalishiga|Shamol tezligi, shamol yo‘nalishi, bino va inshootlarning balandligi, qurilish zichligi, relyef, turbulentlik darajasi va turbina o‘rnatiladigan balandlik|Faqat turbina o‘rnatiladigan balandlik va relyefga|Faqat qurilish zichligi va turbulentlik darajasiga"),1],
+["Turar-joy va jamoat binolariga kichik shamol turbinalarini integratsiyalashdan oldin nima talab etiladi?",T("Faqat turbina narxini hisoblash|Hududning shamol energetik salohiyatini baholash, shamol oqimlarining makoniy taqsimlanishini aniqlash va optimal joylashtirish nuqtalarini belgilash|Faqat bino balandligini o‘lchash|Faqat qurilish ruxsatnomasini olish"),1],
+["Kichik shamol turbinalari qayta tiklanuvchi energiya manbalarini mahalliy darajada integratsiyalashda qanday rol o‘ynaydi?",T("Faqat markazlashgan tarmoqni kengaytirishda|Decentralizatsiyalashgan elektr ta’minotini rivojlantirish, energiya infratuzilmasining barqarorligini oshirish va iste’molchilarning energiya ehtiyojlarini qisman qoplashning istiqbolli texnologiyalaridan biri sifatida|Faqat yirik sanoat korxonalarini ta’minlashda|Faqat eksport uchun energiya ishlab chiqarishda"),1],
+["Gidroenergetika nima?",T("Suvning balandlik farqi natijasida hosil bo‘ladigan potensial energiyasi yoki suv oqimining kinetik energiyasini gidravlik turbinalar orqali mexanik energiyaga, undan keyin generator yordamida elektr energiyasiga aylantirishga asoslangan qayta tiklanuvchi energetika sohasi|Suv bug‘ining bosim energiyasidan foydalanib elektr energiyasi ishlab chiqarish sohasi|Okean to‘lqinlarining kinetik energiyasidan foydalanib elektr energiyasi ishlab chiqarish sohasi|Suv oqimining faqat kimyoviy energiyasidan foydalanish sohasi"),0],
+["Gidroenergetik tizimlarda elektr energiyasi ishlab chiqarishning asosiy texnik parametrlarini nima belgilaydi?",T("Faqat suv oqimining sarfi|Suv oqimining sarfi, napor balandligi, oqim tezligi va gidravlik yo‘qotishlar|Faqat napor balandligi va oqim tezligi|Faqat gidravlik yo‘qotishlar"),1],
+["Hozirgi vaqtda gidroenergetika texnologiyalari qanday ko‘rinishda qo‘llanilmoqda?",T("Faqat yirik gidroelektr stansiyalar (GES) ko‘rinishida|Yirik gidroelektr stansiyalar (GES), kichik va mikro GESlar hamda nasos-akkumulyator gidroelektr stansiyalari (pumped-storage hydropower) ko‘rinishida|Faqat kichik va mikro GESlar ko‘rinishida|Faqat nasos-akkumulyator gidroelektr stansiyalari ko‘rinishida"),1],
+["Nasos-akkumulyator stansiyalari elektr tarmog‘ida qanday rol o‘ynaydi?",T("Faqat elektr energiyasi ishlab chiqarishda|Energiya ishlab chiqarish va iste’mol o‘rtasidagi nomutanosiblikni muvozanatlash, shuningdek, o‘zgaruvchan quyosh va shamol energetikasini elektr tarmog‘iga integratsiyalashda muhim rol o‘ynaydi|Faqat suv resurslarini saqlashda|Faqat ekologik barqarorlikni ta’minlashda"),1],
+["1887-yili gidroelektrostansiyalar to‘g‘risidagi g‘oyasini birinchi marta e’lon qilgan kim?",T("M.O. Dolivo-Dobrovolskiy|F.A. Pirotskiy|A.S. Popov|N. Tesla"),1],
+["1888-yili uch fazali tok tizimini yaratgan rus muhandisi kim?",T("F.A. Pirotskiy|M.O. Dolivo-Dobrovolskiy|A.S. Popov|N. Tesla"),1],
+["1891-yili Germaniyadagi Nekkar daryosiga gidrokuch qurilmasini o‘rnatib, 300 ot kuchiga teng quvvatni 175 km ga uzatishga muvaffaq bo‘lgan kim?",T("F.A. Pirotskiy|M.O. Dolivo-Dobrovolskiy|A.S. Popov|N. Tesla"),1],
+["1891-yilda Peterburgda, Neva daryosining irmog‘i Oxta daryosidagi GESga qanday quvvatli generatorlar o‘rnatildi?",T("100 va 150 kW|120 va 175 kW|150 va 200 kW|200 va 250 kW"),1],
+["O‘zbekistonda suv manbalariga elektr stansiyalari (GESlar) qurib elektr energiyasi ishlab chiqarish qachondan boshlangan?",T("1900-yildan|1920-yildan|1926-yildan|1930-yildan"),2],
+["Yurtimizda gidroenergetikaning rivojlanishi nechta bosqichga bo‘linadi?",T("5 bosqichga|6 bosqichga|7 bosqichga|8 bosqichga"),2],
+["Birinchi bosqich (1923-1941-yillar)da qurilgan birinchi GES qaysi va qachon ishga tushirilgan?",T("Qodiriya GESi, 1933-yili|Bo‘zsuv GESi, 1926-yili 1-mayda|Chorvoq GESi, 1971-yili|To‘xtag‘ul GESi, 1975-yili"),1],
+["Bo‘zsuv GESining quvvati qancha bo‘lgan?",T("4 000 kW-soat|13 000 kW-soat|600 000 kW-soat|1 200 000 kW-soat"),0],
+["Qodiriya GESining quvvati qancha va qachon ishga tushirilgan?",T("4 000 kW-soat, 1926-yili|13 000 kW-soat, 1933-yili|600 000 kW-soat, 1972-yili|1 200 000 kW-soat, 1975-yili"),1],
+["Ikkinchi bosqich (1941-1950-yillar) qanday davr bo‘lgan?",T("Tekislikdagi daryolarga GES qurib bo‘lingan davr|Ikkinchi jahon urushi boshlanishi bilan mudofaa korxonalarini ishga tushirish uchun katta miqdorda energiya talab qilingan eng mas’uliyatli davr|Baland to‘g‘onli GESlar qurilishi boshlangan davr|Mustaqillikdan keyingi davr"),1],
+["Uchinchi bosqich (1951-1960-yillar) oxiriga kelib qanday natijaga erishildi?",T("Baland to‘g‘onli GESlar qurilishi boshlandi|Tekislikda joylashgan daryolarning deyarli hammasiga qurilishi mumkin bo‘lgan GESlar qurib bo‘lindi|Kichik va o‘rta GESlar qurish rejalashtirildi|Barcha GESlar to‘liq rekonstruksiya qilindi"),1],
+["To‘rtinchi bosqich (1961-1970-yillar)da qanday GESlar qurilishi boshlandi?",T("Faqat kichik GESlar|Baland to‘g‘onli GESlar (Nurek, To‘xtag‘ul, Chorvoq)|Faqat mikro GESlar|Faqat nasos-akkumulyator stansiyalari"),1],
+["Nurek GESining to‘g‘oni balandligi va quvvati qancha?",T("Balandligi 215 m, quvvati 1 200 000 kW·soat|Balandligi 300 m, quvvati 2 700 000 kW·soat|Balandligi 168 m, quvvati 600 000 kW·soat|Balandligi 100 m, quvvati 500 000 kW·soat"),1],
+["To‘xtag‘ul GESining to‘g‘oni balandligi va quvvati qancha?",T("Balandligi 300 m, quvvati 2 700 000 kW·soat|Balandligi 215 m, quvvati 1 200 000 kW·soat|Balandligi 168 m, quvvati 600 000 kW·soat|Balandligi 100 m, quvvati 500 000 kW·soat"),1],
+["Chorvoq GESining to‘g‘oni balandligi va quvvati qancha?",T("Balandligi 300 m, quvvati 2 700 000 kW·soat|Balandligi 215 m, quvvati 1 200 000 kW·soat|Balandligi 168 m, quvvati 600 000 kW·soat|Balandligi 100 m, quvvati 500 000 kW·soat"),2],
+["Beshinchi bosqich (1971-1980-yillar)da qaysi GESlarning birinchi agregatlari ishga tushirildi?",T("Bo‘zsuv va Qodiriya|Chorvoq, Nurek va To‘xtag‘ul|Faqat Nurek|Faqat To‘xtag‘ul"),1],
+["Chorvoq GESining 600 000 kW·soat quvvatga teng to‘rtala agregati qachon ishga tushirildi?",T("1971-yilning boshida|1972-yilning iyul oyida|1975-yilning boshida|1980-yilning oxirida"),1],
+["Oltinchi bosqich (1980-1991-yillar)da asosan qanday ishlar bajarildi?",T("Yangi GESlar loyihalash|Qurilayotgan GESlardagi ishlar tugatilib, ular ishga tushirildi va ekspluatatsiya qilinayotgan GESlarni ta’mirlash va rekonstruksiya qilish ishlari bajarildi|Faqat kichik GESlar qurildi|Faqat nasos-akkumulyator stansiyalari qurildi"),1],
+["Yettinchi bosqich (1991-yildan hozirgi kungacha)da qanday GESlar qurish rejalashtirildi?",T("Faqat yirik baland to‘g‘onli GESlar|Irrigatsiya tarmoqlaridagi suv obyektlariga kichik va o‘rta GESlar|Faqat dengiz bo‘yida GESlar|Faqat nasos-akkumulyator stansiyalari"),1],
+["Gidroenergetikaning rivojlanish tarixi insoniyatning suv oqimidan qanday foydalanishidan boshlab zamonaviy elektr energetikasi darajasigacha bo‘lgan uzoq evolyutsion yo‘lni aks ettiradi?",T("Faqat kimyoviy foydalanishidan|Oddiy mexanik foydalanishidan|Faqat issiqlik foydalanishidan|Faqat yadroviy foydalanishidan"),1],
+["Quyosh fotoelektrik modullarining fizik mohiyatida elektronlar harakatga kelgandan so‘ng nima hosil bo‘ladi?",T("O‘zgaruvchan tok (AC)|Doimiy tok (DC)|Mexanik energiya|Issiqlik energiyasi"),1],
+["Inverter yordamida doimiy tok (DC) qanday tokka aylantiriladi?",T("Yuqori kuchlanishli doimiy tokka|O‘zgaruvchan tokka (AC)|Past kuchlanishli doimiy tokka|Kimyoviy tokka"),1],
+["Monokristalli modullarning nisbatan kam maydonda yuqori quvvat olish imkonini berishi qaysi xususiyatiga bog‘liq?",T("Ishlab chiqarish xarajatining pastligiga|Yuqori samaradorlikka ega ekanligiga|Egiluvchan bo‘lishiga|Dastlabki degradatsiyasining yuqoriligiga"),1],
+["Polikristalli modullar qaysi obyektlarda ko‘proq qo‘llanilgan va hanuz mavjud?",T("Turar-joy tomlari va BIPV tizimlarida|Katta maydonli quyosh elektr stansiyalarida|Maxsus arxitektura yechimlarida|Egiluvchan konstruksiyalarda"),1],
+["Yupqa qatlamli modullarning qanday xususiyati ularni maxsus arxitektura yechimlarida qo‘llash imkonini beradi?",T("Yuqori samaradorlikka ega bo‘lishi|Yengil va ayrim konstruksiyalarda egiluvchan bo‘lishi mumkinligi|Bitta kristalli kremniydan ishlab chiqarilishi|Orqa tomondan qaytgan nurlanishni ham elektr energiyasiga aylantirishi"),1],
+["Bifacial modullar qaysi yuzalarda samarali hisoblanadi?",T("Faqat qorong‘i yuzalarda|Ochiq maydonlar, tomlar va quyosh nuri qaytarilishi yuqori bo‘lgan yuzalarda|Faqat yer ostida|Faqat soyali joylarda"),1],
+["TOPCon modullarining degradatsiya xususiyati qanday?",T("Dastlabki degradatsiya sezilarli bo‘lishi mumkin|Past degradatsiyaga mo‘ljallangan, ammo UV/LID/LeTID kabi omillar muhim|Odatda past degradatsiya ko‘rsatkichlariga ega|Yuqori barqarorlikka ega zamonaviy texnologiya"),1],
+["HJT modullarining degradatsiya xususiyati qanday?",T("Dastlabki degradatsiya sezilarli bo‘lishi mumkin|Past degradatsiyaga mo‘ljallangan, ammo UV/LID/LeTID kabi omillar muhim|Odatda past degradatsiya ko‘rsatkichlariga ega|Yuqori barqarorlikka ega zamonaviy texnologiya"),2],
+["IBC modullarining degradatsiya xususiyati qanday?",T("Dastlabki degradatsiya sezilarli bo‘lishi mumkin|Past degradatsiyaga mo‘ljallangan, ammo UV/LID/LeTID kabi omillar muhim|Odatda past degradatsiya ko‘rsatkichlariga ega|Yuqori barqarorlikka ega zamonaviy texnologiya"),3],
+["Quyosh elektr tizimida PV modullar quyosh nurlanishini qanday tokka aylantiradi?",T("O‘zgaruvchan tokka (AC)|Doimiy tokka (DC)|Uch fazali tokka|Yuqori chastotali tokka"),1],
+["Montaj konstruksiyasi PV modullarni qayerga o‘rnatishni ta’minlaydi?",T("Faqat yerga|Tom, fasad yoki yerga|Faqat tomga|Faqat fasadga"),1],
+["Akkumulyator PV tizimida qachon foydalanish imkonini beradi?",T("Faqat kunduzi|Quyosh energiyasi yetarli bo‘lmagan paytda|Faqat tunda|Faqat yoz oylarida"),1],
+["Kabel va himoya uskunalari tizimni qanday xavflardan himoya qiladi?",T("Faqat yong‘indan|Qisqa tutashuv, ortiqcha tok, kuchlanish oshishi va boshqa elektr xavflaridan|Faqat shamoldan|Faqat namlikdan"),1],
+["Monitoring tizimi PV tizimining qanday parametrlarini kuzatish imkonini beradi?",T("Faqat ishlab chiqarayotgan quvvatini|Ishlashi, ishlab chiqarayotgan quvvati, energiya miqdori va nosozliklarini|Faqat energiya miqdorini|Faqat nosozliklarini"),1],
+["Hisoblagich qanday energiyani hisobga oladi?",T("Faqat ishlab chiqarilgan elektr energiyasini|Faqat iste’mol qilingan elektr energiyasini|Ishlab chiqarilgan, iste’mol qilingan va tarmoqqa uzatilgan elektr energiyasini|Faqat tarmoqqa uzatilgan elektr energiyasini"),2],
+["PV tizimining ishlash samaradorligiga ta’sir etuvchi omillarga «soyalanish» qanday ta’sir ko‘rsatadi?",T("Samaradorlikni oshiradi|Samaradorlikni pasaytiradi|Hech qanday ta’sir ko‘rsatmaydi|Faqat qishda ta’sir ko‘rsatadi"),1],
+["PV tizimining ishlash samaradorligiga ta’sir etuvchi omillarga «havo harorati» qanday ta’sir ko‘rsatadi?",T("Harorat qancha yuqori bo‘lsa, samaradorlik shuncha yuqori bo‘ladi|Harorat oshganda samaradorlik odatda pasayadi|Harorat samaradorlikka hech qanday ta’sir ko‘rsatmaydi|Harorat faqat invertorning ishlashiga ta’sir qiladi"),1],
+["Quyosh issiqlik kollektorining ishlash prinsipida absorber qizigandan so‘ng nima sodir bo‘ladi?",T("Issiqlik to‘g‘ridan-to‘g‘ri elektr tokiga aylanadi|Issiqlik quvur ichidagi suv yoki antifrizga uzatiladi|Issiqlik havoga tarqalib ketadi|Issiqlik mexanik energiyaga aylanadi"),1],
+["Yassi plastinali kollektorlar qaysi obyektlarda keng qo‘llaniladi?",T("Sanoat korxonalarida bug‘ hosil qilish uchun|Turar-joy binolari, mehmonxonalar, maktablar, shifoxonalar va boshqa jamoat binolarida issiq suv ta’minoti va isitish tizimlari|Faqat qishloq xo‘jaligida|Faqat dengiz bo‘yida"),1],
+["Vakuum quvurli kollektorlarning samaradorligi va narxi qanday baholanadi?",T("Samaradorligi o‘rta, narxi o‘rta|Samaradorligi yuqori, narxi yuqori|Samaradorligi juda yuqori, narxi yuqori|Samaradorligi past, narxi past"),1],
+["Konsentratsiyalovchi kollektorlarning samaradorligi va narxi qanday baholanadi?",T("Samaradorligi o‘rta, narxi o‘rta|Samaradorligi yuqori, narxi yuqori|Samaradorligi juda yuqori, narxi yuqori|Samaradorligi past, narxi past"),2],
+["Xitoy quyosh issiqlik kollektorlarini ishlab chiqarish va ulardan foydalanish bo‘yicha dunyoda qanday o‘rinda?",T("Yetakchi mamlakatlardan biri|Orqa o‘rinlarda|Faqat import qiluvchi|Faqat nazariy tadqiqotlar olib boruvchi"),0],
+["Kichik shamol turbinalari shamol oqimining kinetik energiyasini avval qanday energiyaga aylantiradi?",T("To‘g‘ridan-to‘g‘ri elektr energiyasiga|Mexanik energiyaga|Issiqlik energiyasiga|Kimyoviy energiyaga"),1],
+["Kichik shamol turbinalarining quyosh fotoelektrik tizimlari bilan birgalikda qo‘llanilishida quyosh va shamol resurslarining vaqt bo‘yicha bir-birini to‘ldirishi nima beradi?",T("Energiya ishlab chiqarishning barqarorligini oshirishga xizmat qilishi mumkin|Energiya ishlab chiqarishni to‘xtatadi|Energiya sarfini oshiradi|Tarmoqqa ulanishni qiyinlashtiradi"),0],
+["Kichik shamol turbinalarini integratsiyalashdan oldin hududning shamol energetik salohiyatini baholash nima uchun talab etiladi?",T("Faqat qurilish ruxsatnomasini olish uchun|Optimal joylashtirish nuqtalarini belgilash va samaradorlikni ta’minlash uchun|Faqat narxni hisoblash uchun|Faqat dizaynni yaxshilash uchun"),1],
+["Gidroenergetik tizimlarda suv oqimining sarfi, napor balandligi, oqim tezligi va gidravlik yo‘qotishlar nima belgilaydi?",T("Faqat qurilish xarajatlarini|Elektr energiyasi ishlab chiqarishning asosiy texnik parametrlarini|Faqat ekologik ta’sirni|Faqat xodimlar sonini"),1],
+["Nasos-akkumulyator gidroelektr stansiyalari (pumped-storage hydropower) qaysi energiya turlarini integratsiyalashda muhim rol o‘ynaydi?",T("Faqat gidroenergetika va ko‘mir|O‘zg
